@@ -1116,3 +1116,7 @@ would write first.
 - Follow-up the same day. Decision (Kevin): concerns about objects saved by 1.2.0 can be ignored, so Q1 resolves to keeping `log2fc_vec` / `log2fc_se_vec` (the rename of A9 had no other purpose); accepted cost: a 1.2.0 object shows its old pair in the new `report_results()`.
 - Kevin asked for concrete recommendations and will answer in the plan file: Q2 (four `param` entries, nothing else), Q3 (one constant of 50 analysed genes; it is C3's count, not a second threshold), Q4 (`NA` in both vectors, by the precedent of `.reinsert_genes()`, which fills estimates with `NA` and p-value quantities with neutral numbers).
 - Open, new: Q11, an error of the port inside `eSVD()` discards a finished fit; recommended checking the input-only conditions (P6, P7) at the top of `eSVD()`.
+
+### [2026-12-05] (Session 41 — GitHub math rendering of the donor-wls test plan)
+- GitHub refused the plan's math with "The following macros are not allowed: operatorname"; all 11 `\operatorname{}` became `\mathrm{}`, with `\,` after the two subscripted medians to keep the operator spacing.
+- Every other macro in the file is ordinary LaTeX that GitHub is expected to accept; the rendering was not viewed on GitHub (uncommitted, not pushed).

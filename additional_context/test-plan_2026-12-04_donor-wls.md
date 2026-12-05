@@ -120,7 +120,7 @@ the columns of $D$.
 **Step 4, donor offsets.** With $R = (I - H)\,\ell$ the least-squares
 residuals (donors by genes),
 
-$$m_d = \operatorname{median}_{g \in \mathcal{G}} R_{dg}, \qquad
+$$m_d = \mathrm{median}_{g \in \mathcal{G}} \, R_{dg}, \qquad
   \tilde\ell_{dg} = \ell_{dg} - m_d, \qquad
   F = H \tilde\ell, \qquad \tilde R = \tilde\ell - F.$$
 
@@ -132,13 +132,13 @@ change.
 gene $g$ is $\mu_{dg} = \exp(F_{dg})\, L_{dg}$. A log donor mean is
 modelled as varying by a donor term plus a sampling term:
 
-$$\operatorname{Var}(\tilde\ell_{dg}) = \tau^2 + \frac{\phi}{\mu_{dg}}.$$
+$$\mathrm{Var}(\tilde\ell_{dg}) = \tau^2 + \frac{\phi}{\mu_{dg}}.$$
 
 $(\tau^2, \phi)$ are fitted by one simple linear regression, over all
 donors and all $g \in \mathcal{G}$ (P2), of the rescaled squared residuals
 $s_{dg} = \tilde R_{dg}^2 \cdot N / \nu$ on $u_{dg} = 1/\mu_{dg}$:
 
-$$\hat\phi = \frac{\operatorname{cov}(s, u)}{\operatorname{var}(u)},
+$$\hat\phi = \frac{\mathrm{cov}(s, u)}{\mathrm{var}(u)},
   \qquad \hat\tau^2 = \bar s - \hat\phi\, \bar u,$$
 
 each then replaced by $\max(\cdot, 0)$. The factor $N/\nu$ makes $s$
@@ -148,7 +148,7 @@ $q/N$ (W7). The function stops when both constants are zero (W6). The
 weights are $w_{dg} = 1 / (\hat\tau^2 + \hat\phi\, u_{dg})$.
 
 **Step 6, weighted least squares, gene by gene.** With
-$W_g = \operatorname{diag}(w_{1g}, \dots, w_{Ng})$,
+$W_g = \mathrm{diag}(w_{1g}, \dots, w_{Ng})$,
 
 $$\hat\beta_g = (D^\top W_g D)^{-1} D^\top W_g\, \tilde\ell_{\cdot g},
   \qquad b_g = \hat\beta_{g,\text{arm}},
@@ -193,7 +193,7 @@ for $g \in \mathcal{G}$; $\delta_0$ is the mean of the empirical null that
 `multtest()` fits to these $z_g$; and the reported pair is
 
 $$\mathrm{log2fc}_g = \widehat{\mathrm{lfc}}_g - \delta_0 \cdot
-  \operatorname{median}_{g \in \mathcal{G}} \mathrm{se}_g, \qquad
+  \mathrm{median}_{g \in \mathcal{G}} \, \mathrm{se}_g, \qquad
   \mathrm{se}_g \text{ unchanged}.$$
 
 The median is over the same genes the null was fitted to (C4). Below a
@@ -1042,7 +1042,7 @@ on `n - q` degrees of freedom.
     gene's uncentred arm coefficient moves by $\gamma$. A shift along a
     covariate column is absorbed the same way by that covariate's
     coefficient. Only the centring (step 9) then acts on the arm part:
-    it subtracts $\delta_0 \cdot \operatorname{median}(\mathrm{se})$
+    it subtracts $\delta_0 \cdot \mathrm{median}(\mathrm{se})$
     from every gene, which is $\gamma / \ln 2$ to the extent that the
     null genes' $z$ all moved by a common amount.
     `[verified, 2026-12-05]` same cohort, $\gamma = 0.3$ nats (0.433 in
@@ -1055,7 +1055,7 @@ on `n - q` degrees of freedom.
     common shift in the coefficient moves $z_g$ by $\gamma /
     (\ln 2 \cdot \mathrm{se}_g)$, which is not common across genes when
     the SEs differ; the product $\delta_0 \cdot
-    \operatorname{median}(\mathrm{se})$ is the rule's approximation.
+    \mathrm{median}(\mathrm{se})$ is the rule's approximation.
     (ii) In this probe the shift was put into the counts, so the fitted
     expected counts $\mu_{dg} = \exp(F_{dg}) L_{dg}$ of the case donors
     rose by $e^{\gamma}$ and the weights changed. When the same shift is
@@ -1298,8 +1298,8 @@ changed; below a stated gene count there is no centring.
     $\hat\delta_0$ is about $1.1 / \sqrt{G}$ at every row, whichever
     estimator ran. (iii) Nothing errors down to 10 genes.
   - **What the count trades.** The shift is $\hat\delta_0 \cdot
-    \operatorname{median}(\mathrm{se})$, so its own standard deviation
-    is about $1.1 \cdot \operatorname{median}(\mathrm{se}) / \sqrt{G}$:
+    \mathrm{median}(\mathrm{se})$, so its own standard deviation
+    is about $1.1 \cdot \mathrm{median}(\mathrm{se}) / \sqrt{G}$:
     centring adds to every gene the same random error of that size.
     At $G = 10$ it is 0.35 of a typical SE, at 50 it is 0.16, at 100 it
     is 0.10. Against that, centring removes a real common shift when
@@ -1922,7 +1922,7 @@ for on 2026-12-05.
   | $G \ge 50$, no estimator returns a finite null | no centring, shift 0 | one warning saying so, in place of `multtest()`'s error |
 
   Why 50 and not another number: the shift's own standard deviation is
-  about $1.1 \cdot \operatorname{median}(\mathrm{se}) / \sqrt{G}$, an
+  about $1.1 \cdot \mathrm{median}(\mathrm{se}) / \sqrt{G}$, an
   error added identically to every gene. At 50 genes that is 0.16 of a
   typical SE, which raises a gene's total error variance by about 2.5%;
   at 10 genes it is 0.35 of an SE and 12%. The rule was tuned and scored

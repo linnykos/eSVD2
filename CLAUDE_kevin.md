@@ -40,6 +40,8 @@ concern), and 10 open as Q2 to Q11 in its § Open questions, each with a
 recommended answer. The plan now opens with the whole estimator in
 formulas as decided, and carries the explanations Kevin asked for (L7,
 G4, W4, M2). Still at the Phase 2 gate: no test and no source written.
+Its math no longer uses `\operatorname` (session 41, uncommitted; not yet
+viewed on GitHub).
 What pass 1 fixed: the function is `compute_log_fold_change()`, one
 `eSVD` method with an unexported worker, run inside `eSVD()` on both
 paths; it stores two vectors and nothing else; **no Wald p-value is
@@ -523,6 +525,9 @@ is labelled as the build machine's (session 28). The CI fix is untested until
   `install = TRUE` sidesteps the stale eSVD2 in the system library. A single
   article is `pkgdown::build_article("articles/<name>")` (prefix required).
   `docs/` is `.gitignore`d; `gh-pages` is deployed by the GitHub Action.
+- **GitHub's Markdown math refuses `\operatorname`** ("The following
+  macros are not allowed"). In a `.md` read on GitHub write named operators
+  as `\mathrm{}`, with `\,` after a subscripted one.
 - **Roxygen math is written as `\eqn{}` / `\deqn{}`, and the site renders it
   only because `_pkgdown.yml` sets `math-rendering: katex`.** Without that
   setting, pkgdown 2.2.1 prints the raw `\(...\)` / `$$...$$` delimiters.
