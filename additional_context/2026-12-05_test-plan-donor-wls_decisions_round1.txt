@@ -1,0 +1,55 @@
+Responding to additional_context/test-plan_2026-12-04_donor-wls.md. (Please make sure the new version of the eSVD package will not store the Wald p-value anywhere. We only want the posterior-based p-value.)
+
+* P1: Let's go with the recommendation: "(a) NA in both columns for a gene with no count, and leave it out of the variance model, the moderation and the centring"
+* P2: When we fit the variance model tau^2 + phi / mu, please do not use any gene that's all-zero
+* P3: Let's go with the recommendation: "(a) compare with a relative tolerance"
+* P4: We can stick with "Current behaviour: no check. "
+* P5: Let's go with the recommendation: "(a) donor sums by a sparse indicator product (Matrix::crossprod with a donors x cells indicator), never densifying dat"
+* P6: Let's go with the recommendation: "(b) stop with a message that names the gene count"
+* P7: Let's go with the recommendation: "Recommend: stop before any fitting when num_donors - rank(D) < 1, naming both numbers"
+* P8: Let's go with the recommendation: "Recommend: the port calls the same check, so the cohort that is refused a p-value is refused a fold change"
+* P9: Let's go with the the recommendation: "Recommend: no matrix method is exported (A2), and the internal function asserts named columns."
+* P10: Let's go with the recommendation: "Recommend: assert all(library_sum > 0) and finite, with a message naming the gene and donor."
+* P11: Let's go with the recommendation: "Recommend: no suppressWarnings(); record multtest()'s method beside the shift in the output (C2), and let the warning through once, as compute_pvalue() does."
+* P12: See W6
+* P13: See G4
+
+* A1: Let's go with the recommendation: "(a) compute_log_fold_change()"
+* A2: Let's go with the recommendation: "(a) one method on an eSVD object, with an unexported worker on matrices that the tests call directly
+* A3: Let's go with the recommendation: "(a) inside eSVD() on both paths, after the final fit and before bool_diet drops dat and covariates, so every object carries the pair"
+* A4: Let's go with the recommendation: "Recommend the convention of recompute_pvalue()"
+* A5: I like "report_results() fills logFC and logFC_se from the two vectors.". Also, we can use also "Proposal: log2fc_vec, log2fc_se_vec", but we don't need: "a list log2fc_list with df (residual degrees of freedom), prior_df, variance_coef (tau^2, phi), null_mean, null_method, shift (what was subtracted from every logFC, in log2 units) and design_variables (the columns that entered D)"
+* A6: Let's go with: "(a) store only the fold change and the SE; the p-value stays the posterior-based one". We do not the need Wald-like p-value in the eSVD package. Please make sure the documentation makes it clear that the p-value is based on posterior, but the logfold and standard error are Wald-like.
+* A7: Let's go with "(a) not ported". We only need donor_wls@esvd_nofloor
+* A8: Let's go with the recommendation: "Recommend: the same two vectors and the same check "
+* A9: Let's go with: "(b) rename the stored vectors". You don't need to implement the new functions in a way that acknowledges the previous log-fold-change calculations.
+* A10: Let's go with the recommendation: "Recommend 1.3.0 when the port lands"
+* A11: Let's go with the recommendation: "Recommend yes"
+
+* L1: Let's go with "(b) follow param's recorded posterior settings". In general, most of the time bool_covariates_as_library and bool_library_includes_interept will be set to be TRUE by the user (by default), so I'm not worried about the evidence not covering this setting.
+* L7: Can you explain L7 to me? I'm not sure what this means.
+
+* G4: Is there a way to have a tolerance, where columns that cause the near-dependence are dropped and a warning is fired?
+
+* W4: Can you expand upon this (with formulas and equations), and give a recommendation?
+* W6: Let's go with the recommendation: "Recommend: stop with a message"
+
+* M2: What is your suggestion for this setting?
+* M3: I agree with "I plan to assert agreement to 5% there and not at all with a trend"
+* M6: Let's go with the recommendation: "Recommend: zero is kept as is (it is a legitimate, if unlikely, value); non-finite becomes NA in both outputs with a warning that counts the genes". I think this decision does not conflict with other decisions.
+
+* C3: Let's go with the recommendation: "(b) no centring below a stated gene count, shift = 0, with a warning.". If there's a fallback that multtest uses, please just use that one directly.
+* C4: Can we go with "I propose the median over the same finite set and will test that an NA gene does not turn the shift into NA."? I think this does not conflict with other tests. Overall, I would want: NA should not be involved in any modeling, and there should be a fallback value for any NA applied after the modeling.
+
+* R4: Let's go with the recommendation: "I recommend documenting it as the difference of mean log donor expression"
+
+* X5: Let's go with the recommendation: "(a) recompute_pvalue() leaves the pair untouched"
+
+* I4: I agree that "if a fixture shows more than 1e-6 the tolerance becomes a finding, not a relaxed test."
+
+* D1: eSVD should assert non-negative counts in the most upstream function, and other downstream functions do not need to explicitly test for it.
+* D2: Yes, I agree with "Ported as measured, with a sentence in the roxygen"
+* D3: Yes, no test of the port needs a refit across cohorts
+* D4: Yes, rewrite the fold-change section for the new pair in Phase 4. This will require an ASD rerun
+
+

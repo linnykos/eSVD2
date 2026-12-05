@@ -28,7 +28,26 @@ Resolves the location names declared in the master `CLAUDE.md` → *External Loc
 
 Name the machine specifically enough that another collaborator can tell whether it is reachable to them. **A missing row means unknown; only an explicit *(not present)* row means known-absent.**
 
-## Project Status (as of 2026-12-04)
+## Project Status (as of 2026-12-05)
+
+**The test plan of the port has had its first review pass (session 40).**
+Kevin's answers
+(`additional_context/2026-12-05_test-plan-donor-wls_decisions_round1.txt`)
+are folded into `additional_context/test-plan_2026-12-04_donor-wls.md`:
+36 items resolved in the pass, Q1 settled afterwards (the stored vectors
+are `log2fc_vec` and `log2fc_se_vec`; objects saved by 1.2.0 are of no
+concern), and 10 open as Q2 to Q11 in its § Open questions, each with a
+recommended answer. The plan now opens with the whole estimator in
+formulas as decided, and carries the explanations Kevin asked for (L7,
+G4, W4, M2). Still at the Phase 2 gate: no test and no source written.
+What pass 1 fixed: the function is `compute_log_fold_change()`, one
+`eSVD` method with an unexported worker, run inside `eSVD()` on both
+paths; it stores two vectors and nothing else; **no Wald p-value is
+stored or reported anywhere** (the p-value stays posterior-based, and the
+docs must say the logFC and SE are Wald-like); the outlying-donor
+fall-back is not ported; the library follows the recorded posterior
+settings (`.nuisance_library_idx()`), not "every column but the arm";
+all-zero genes get `NA` and stay out of every pooled step; version 1.3.0.
 
 **The port of `donor_wls@esvd_nofloor` into `R/` has started (session 39,
 uncommitted, on branch `kevin`, which is now the development branch).**
@@ -41,9 +60,8 @@ of 1.1.0 is deleted: `compute_log_fold_change()`, the stored `log2fc_vec`,
 1672 expectations, 0 skips) and `R CMD check --as-cran` gives 0 errors, 0
 warnings, 3 NOTEs. The port itself is not written: the unit-testing
 workflow is stopped at its Phase 2 gate on
-`additional_context/test-plan_2026-12-04_donor-wls.md`, which waits for
-Kevin's answers (31 `[DECISION]` and 4 `[?]` bullets, further `[?]` inside
-test bullets).
+`additional_context/test-plan_2026-12-04_donor-wls.md` (see the paragraph
+above for where its review stands).
 
 
 **The Green cohort was split in half twice, a fourth bank was built, and
@@ -221,6 +239,31 @@ is labelled as the build machine's (session 28). The CI fix is untested until
 `CRAN_READINESS.md` §0.3 is the list.
 
 ## Key Methodological Details
+
+- **The donor-offset step of `donor_wls` and the centring remove
+  different parts of a donor-wide shift, not the same part twice.** The
+  median over genes of a donor's residuals removes exactly the component
+  orthogonal to the donor design (probe: `log2fc` moves 3e-14); the arm
+  component is left in and only the centring acts on it (a 0.3-nat shift
+  on case donors moves the centred `log2fc` by 0.003 at the median, 0.034
+  at most). Derivation in the plan under W4.
+- **`qr()`'s default tolerance is what decides the donor design today**: a
+  copy of the arm with noise of 1e-8 is dropped silently, one with noise
+  of 1e-7 is kept and multiplies every SE by 6.7 million (SE ratio about
+  0.66 / noise). The plan proposes a sequential check on centred columns
+  that drops and warns (G4; the tolerance is Q5).
+- **`multtest()` has no gene-count threshold.** Its fallback fires when
+  `locfdr` errors or warns: on standard normal statistics in 70% of draws
+  at 10 genes, 26% at 100, 14% at 200, 1% at 500. The null mean has SD
+  about 1.1 / sqrt(genes) whichever estimator ran, and nothing errors down
+  to 10 genes.
+- **`.trigamma_inverse(-1)` returns -107.6 silently** (and 0 gives an
+  unnamed error); unreachable today because the caller branches first.
+- **No function in `R/` asserts non-negative counts**; `initialize_esvd()`
+  only zeroes `NA`. Kevin's D1 answer makes this a new check there.
+- **With the slope of the variance model clamped to zero, the intercept's
+  value cancels out of the SE**, so the unrefitted intercept of the rule
+  file is harmless.
 
 - **The rule file fails on inputs the banks never gave it** (probe of
   2026-12-04, `additional_context/test-plan_2026-12-04_donor-wls_probe_claude.R`):
@@ -782,13 +825,28 @@ is labelled as the build machine's (session 28). The CI fix is untested until
 
 **From the port (session 39):**
 
-00000A. **Answer `additional_context/test-plan_2026-12-04_donor-wls.md`**
-        in place (`[[kevin: ...]]`), §1 first (name, where it runs, diet
-        objects, stored names, the Wald p-value, the outlying-donor
-        fall-back, objects saved by 1.2.0), then the P decisions of §0 and
-        R4 (the estimand: difference of mean log donor expression, not a
-        ratio of arithmetic means). Then say which IDs to implement
+00000A. **Answer Q2 to Q11 of
+        `additional_context/test-plan_2026-12-04_donor-wls.md`** (pass 2;
+        Kevin said he will answer in the file). Q2: four `param` entries
+        (`log2fc_shift`, `log2fc_null_method`, `log2fc_design_kept`,
+        `log2fc_design_dropped`) or nothing. Q3: the centring count, which
+        is C3's count (recommended 50; stop under 10, no centring from 10
+        to 49, centre with whatever `multtest()` returns from 50). Q4: an
+        excluded gene gets `NA` in both vectors (recommended, following
+        `.reinsert_genes()`: estimates `NA`, decision quantities neutral).
+        Q5: the dependence tolerance (recommended 1e-2). Q6, Q7: confirm
+        W4 and M2. Q8, Q9: X8 and R1's reference file, unanswered in
+        pass 1. Q10: P4 read with A8. Q11: check P6 and P7 at the top of
+        `eSVD()` so a port error does not discard a finished fit. Then say
+        which IDs to implement
         (Phase 3, in a fresh session).
+00000A2. Phase 4 work that pass 1 added outside the new file: the
+        non-negative-count check in `initialize_esvd()` (D1), `limma` in
+        `Suggests` (A11), the documentation wording on posterior p-value
+        against Wald-like logFC and SE (D5), the ASD refit for the article
+        (D4), and a check that `compute_test_per_gene()` records
+        `posterior_bool_covariates_as_library` (needed by L1(b) on the
+        diet path; not yet traced).
 00000B. Review and commit the deletion on `kevin` (nothing is committed or
         pushed).
 00000C. `vignettes/articles/asd.Rmd` lost its standard-error section and

@@ -1101,3 +1101,18 @@ would write first.
 - Open: the estimand (difference of mean log donor expression against the ratio of arithmetic means the deleted roxygen promised), plan item R4.
 - Stopped at the Phase 2 gate; nothing committed.
 - The first `R CMD build` failed for want of pandoc, not because of the change; with `RSTUDIO_PANDOC` set the check gives 3 NOTEs.
+
+### 2026-12-05 (Session 40 — first review pass of the `donor_wls` test plan)
+- Folded Kevin's round-1 answers (`additional_context/2026-12-05_test-plan-donor-wls_decisions_round1.txt`) into `additional_context/test-plan_2026-12-04_donor-wls.md`, each quoted verbatim beside a resolution and its costs; added a section stating the whole estimator in formulas as decided, and a second probe script (`test-plan_2026-12-04_donor-wls_probe2_claude.R`).
+- Decision (Kevin): no Wald p-value is stored or reported anywhere in the package; the docs must say the p-value is posterior-based and the logFC and SE are Wald-like.
+- Decision (Kevin): the library follows the recorded posterior settings (L1(b)), against Claude's recommendation of "every column but the arm"; he is not concerned that the evidence covers only the default.
+- Decision (Kevin): the outlying-donor fall-back is not ported, not even as a diagnostic; objects saved by 1.2.0 are not acknowledged; only two vectors are stored; `limma` goes in `Suggests`; version 1.3.0; non-negative counts are asserted once, in the most upstream function.
+- Decision (Kevin): `NA` genes take part in no modelling and are filled in afterwards; near-dependent design columns should be dropped with a warning rather than stop the function.
+- Resolved: the plan's worry that a depth difference between arms is removed twice (W4) was wrong; the median step removes the part of a donor shift orthogonal to the design and the centring the arm part.
+- Finding: the plan had promised "the gene count `multtest()`'s fallback uses"; there is none, so C3's count is a choice (Q3).
+- Finding: L7 had been mis-tagged `[DECISION]`; it is a guard test against pattern-matching the case-control column name.
+- Open: ten questions, Q1 to Q10, among them two conflicts between answers (A5 against A9 on the vectors' names; A5 against P3 and P11 on recording the shift, null estimator and design columns) and two decisions unanswered because they sat inside test bullets (X8, R1).
+- Plan mode was not entered: the turn edited the plan document and wrote a probe script, with no change to `R/` or `tests/`; nothing committed.
+- Follow-up the same day. Decision (Kevin): concerns about objects saved by 1.2.0 can be ignored, so Q1 resolves to keeping `log2fc_vec` / `log2fc_se_vec` (the rename of A9 had no other purpose); accepted cost: a 1.2.0 object shows its old pair in the new `report_results()`.
+- Kevin asked for concrete recommendations and will answer in the plan file: Q2 (four `param` entries, nothing else), Q3 (one constant of 50 analysed genes; it is C3's count, not a second threshold), Q4 (`NA` in both vectors, by the precedent of `.reinsert_genes()`, which fills estimates with `NA` and p-value quantities with neutral numbers).
+- Open, new: Q11, an error of the port inside `eSVD()` discards a finished fit; recommended checking the input-only conditions (P6, P7) at the top of `eSVD()`.
