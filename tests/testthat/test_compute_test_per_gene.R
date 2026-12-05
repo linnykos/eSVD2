@@ -114,8 +114,7 @@ test_that("T-PGENE-01: compute_test_per_gene equals the matrix path on every lib
       library_min = 0.1
     ))
 
-    for(what in c("teststat_vec", "case_mean", "control_mean", "case_var",
-                  "control_var", "log2fc_vec", "log2fc_se_vec")){
+    for(what in c("teststat_vec", "case_mean", "control_mean")){
       expect_equal(per_gene_obj[[what]], matrix_obj[[what]],
                    tolerance = 1e-8, info = paste0(label, ": ", what))
     }

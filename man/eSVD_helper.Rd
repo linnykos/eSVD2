@@ -103,8 +103,7 @@ real dataset needs and \code{eSVD} itself refuses to perform:
 their original order, with levels \code{"analyzed"} (1) and
 \code{"all_zero"} (2). An \code{all_zero} gene comes back with \code{NA}
 in every per-gene estimate (\code{teststat_vec}, \code{case_mean},
-\code{control_mean}, \code{case_var}, \code{control_var},
-\code{log2fc_vec}, \code{log2fc_se_vec}, \code{pvalue_list$df_vec},
+\code{control_mean}, \code{pvalue_list$df_vec},
 \code{pvalue_list$gaussian_teststat}, and the rows of \code{y_mat},
 \code{z_mat}, \code{nuisance_vec} and the other per-gene vectors of
 \code{estimate_nuisance} in the final fit), a

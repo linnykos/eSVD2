@@ -52,13 +52,6 @@ all genes. The reasons, from largest to smallest effect:
   arm and overall, and minimum individuals per arm. All-zero genes are
   removed before the fit and reinserted afterwards with `NA` results; the
   outcome of every filter is recorded in `gene_status` and `param`.
-* `compute_log_fold_change()` gives each gene a log2 fold change between
-  the case and control individuals and a delta-method standard error for
-  it, on the unit of replication of the individual (as 'DESeq2', 'dreamlet'
-  and 'NEBULA' report it). Both are computed by `compute_test_statistic()`
-  and `compute_test_per_gene()` and stored as `log2fc_vec` and
-  `log2fc_se_vec`. `?compute_log_fold_change` says what the standard error
-  does and does not account for.
 * `recompute_pvalue()` redoes the posterior, the statistic and the p-values
   at another `cap_multiplier` on a fitted object, without fitting again. An
   object built with `bool_diet = TRUE` has no counts; pass the Seurat object
@@ -77,7 +70,13 @@ all genes. The reasons, from largest to smallest effect:
 
 * `report_results()` returns seven columns where it returned four: `genes`,
   `logFC`, `logFC_se`, `log10pvalue`, `pvalue`, `pvalue_adj` and
-  `nuisance_status`. Code that reads columns by position breaks.
+  `nuisance_status`. Code that reads columns by position breaks. `logFC`
+  and `logFC_se` are placeholders and are `NA` for every gene: the
+  delta-method fold change and standard error of the development versions
+  (`compute_log_fold_change()`, `log2fc_vec`, `log2fc_se_vec`, `case_var`,
+  `control_var`) were removed, the standard error being several times the
+  replicate-cohort standard deviation, and `logFC` no longer reports
+  `log2(case_mean / control_mean)`.
 * Every gene has a `nuisance_status` (`estimated`, `capped`, `boundary` or
   `failed`), stored as a factor beside `nuisance_vec` in the fit, with the
   uncapped estimate in `nuisance_mle_vec`. The fit and `param` carry more
@@ -94,8 +93,8 @@ all genes. The reasons, from largest to smallest effect:
   and `compute_test_per_gene()` overwrite their entries of `param` when
   rerun, so a rerun on a changed cohort or setting is recorded.
 * An object saved by 1.0.1.07 still works with `report_results()`
-  (`logFC_se` and `nuisance_status` are `NA`, with a warning) and is
-  refused by `compute_log_fold_change()`, `recompute_pvalue()` and the two
+  (`nuisance_status` is `NA`, with a warning) and is
+  refused by `recompute_pvalue()` and the two
   plots, which need what 1.2.0 stores.
 * `compute_pvalue()` on an object built with `eSVD(bool_diet = TRUE)` stops
   with a message saying the p-values were already computed by

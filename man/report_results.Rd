@@ -12,25 +12,20 @@ report_results(input_obj)
 \value{
 a data frame with one row per gene (in the order of
 \code{input_obj$teststat_vec}) and columns \code{genes}, \code{logFC}
-(\eqn{\log_2} of the case-to-control ratio of posterior means),
-\code{logFC_se} (the standard error of \code{logFC}, also on the
-\eqn{\log_2} scale; see \code{compute_log_fold_change} for what it is a
-standard error of and how it compares with those of 'DESeq2', 'dreamlet'
-and 'NEBULA'),
+and \code{logFC_se} (placeholders for the log2 fold change and its
+standard error: both are \code{NA} for every gene in this version, which
+does not compute them),
 \code{log10pvalue} (\eqn{-\log_{10}} of the two-sided p-value),
 \code{pvalue}, \code{pvalue_adj} (Benjamini-Hochberg) and
 \code{nuisance_status} (a factor: what \code{estimate_nuisance} did with
 the gene's over-dispersion, one of \code{estimated}, \code{capped},
 \code{boundary}, \code{failed}; \code{NA} for a gene that was not
 analyzed, and for every gene of an object built before version 1.2.0). The
-fold change and the statistic of a \code{capped} or \code{boundary} gene
-reflect the cap on its rate, and those of a \code{failed} gene the floor. \code{pvalue}
+statistic of a \code{capped} or \code{boundary} gene reflects the cap on
+its rate, and that of a \code{failed} gene the floor. \code{pvalue}
 underflows to \code{0} for any gene with \code{log10pvalue} above about
 308, so genes should be ranked by \code{log10pvalue}, which keeps the
-distinction. \code{logFC / logFC_se} is not the statistic behind
-\code{pvalue}, which is computed on the linear scale and calibrated with
-an empirical null. \code{logFC_se} is \code{NA}, with a warning, for an
-object built before version 1.1.0, which does not store it.
+distinction.
 }
 \description{
 Report the DE results from eSVD

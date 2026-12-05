@@ -22,8 +22,7 @@
 
 # Everything the redo is documented to replace.
 .redo_result_elements <- function(){
-  c("teststat_vec", "case_mean", "control_mean", "case_var", "control_var",
-    "log2fc_vec", "log2fc_se_vec", "pvalue_list")
+  c("teststat_vec", "case_mean", "control_mean", "pvalue_list")
 }
 
 .expect_same_results <- function(res, reference, label){

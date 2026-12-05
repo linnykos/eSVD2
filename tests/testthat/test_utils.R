@@ -122,13 +122,11 @@ test_that("T-UTIL-07: report_results on an incomplete object messages and return
   expect_null(res)
 })
 
-test_that("T-UTIL-08: report_results logFC and pvalue are the documented transforms", {
+test_that("T-UTIL-08: report_results pvalue columns are the documented transforms", {
   esvd_obj <- .small_esvd_obj()
   res <- report_results(esvd_obj)
 
   expect_s3_class(res, "data.frame")
-  expect_equal(res$logFC,
-               unname(log2(esvd_obj$case_mean / esvd_obj$control_mean)))
   expect_equal(res$pvalue, unname(10^(-esvd_obj$pvalue_list$log10pvalue)))
   expect_equal(res$pvalue_adj, unname(esvd_obj$pvalue_list$fdr_vec))
   expect_equal(res$genes, names(esvd_obj$teststat_vec))

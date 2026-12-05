@@ -215,7 +215,6 @@ test_that("T-GS-12: report_results keeps one row per original gene", {
 
   expect_equal(nrow(res), ncol(dat))
   expect_equal(res$genes, colnames(dat))
-  expect_true(all(is.na(res$logFC[zero_idx])))
   expect_equal(unname(res$pvalue[zero_idx]), rep(1, length(zero_idx)))
   expect_equal(unname(res$pvalue_adj[zero_idx]), rep(1, length(zero_idx)))
 })

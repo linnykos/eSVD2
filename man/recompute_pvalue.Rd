@@ -26,8 +26,7 @@ ignored otherwise.}
 }
 \value{
 The \code{eSVD} object with \code{teststat_vec}, \code{case_mean},
-\code{control_mean}, \code{case_var}, \code{control_var},
-\code{log2fc_vec}, \code{log2fc_se_vec} and \code{pvalue_list} replaced,
+\code{control_mean} and \code{pvalue_list} replaced,
 and, in the fit named by \code{latest_Fit}, \code{nuisance_vec},
 \code{nuisance_status} and the posterior matrices (if the object had them)
 replaced. \code{param$nuisance_cap_multiplier},

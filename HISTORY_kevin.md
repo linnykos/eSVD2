@@ -1090,3 +1090,14 @@ would write first.
 - Not done: no new rule (winsorized `donor_wls` is named as the next thing to try); no real-cohort fit at a low rank; nothing committed.
 - Added `GREEN_COUNTS` and `GREEN_SPLIT_OUT` to the external locations and the two new folders to the master `CLAUDE.md`.
 
+### 2026-12-04 (Session 39 — start of the `donor_wls@esvd_nofloor` port: merge, deletion, test plan)
+- Kevin asked to port `donor_wls@esvd_nofloor` into `R/` in three steps: merge to `kevin` (now the development branch), delete the logFC/SE functions and tests, and open the `/unit-testing` workflow with a plan and questions.
+- `kevin` fast-forwarded from `efe473d` to `8838937`; not pushed.
+- Decision (Kevin): until the port lands `report_results()` keeps `logFC` and `logFC_se`, both `NA`.
+- Decision (Kevin): `case_var` / `control_var` go if the p-value does not need them; it does not (only `.compute_log2_fold_change()` read them), so they were removed.
+- Decision (Claude's): the article's standard-error section, `logfc_se.png` and `logfc_forest.png` were removed and the printed table's two columns set to `NA`; the volcano chunks were left for the port.
+- Decision (Claude's): existing test files were edited where they named the deleted fields (five files), which the unit-testing skill otherwise forbids; Kevin's request for the deletion was taken as the instruction.
+- Finding: the rule file sourced unedited fails on ten adversarial inputs (plan §0, P1 to P10) and holds its invariances; none of it touches the autoresearch result.
+- Open: the estimand (difference of mean log donor expression against the ratio of arithmetic means the deleted roxygen promised), plan item R4.
+- Stopped at the Phase 2 gate; nothing committed.
+- The first `R CMD build` failed for want of pandoc, not because of the change; with `RSTUDIO_PANDOC` set the check gives 3 NOTEs.

@@ -28,7 +28,23 @@ Resolves the location names declared in the master `CLAUDE.md` → *External Loc
 
 Name the machine specifically enough that another collaborator can tell whether it is reachable to them. **A missing row means unknown; only an explicit *(not present)* row means known-absent.**
 
-## Project Status (as of 2026-11-16)
+## Project Status (as of 2026-12-04)
+
+**The port of `donor_wls@esvd_nofloor` into `R/` has started (session 39,
+uncommitted, on branch `kevin`, which is now the development branch).**
+`kevin` was fast-forwarded to `8838937` (the tip of
+`autoresearch_lfcse2/nov11-direct`; not pushed). The delta-method logFC/SE
+of 1.1.0 is deleted: `compute_log_fold_change()`, the stored `log2fc_vec`,
+`log2fc_se_vec`, `case_var`, `control_var`, and
+`test_compute_log_fold_change.R`. `report_results()` keeps `logFC` and
+`logFC_se` as `NA` placeholders. The suite is green (27 files, 278 tests,
+1672 expectations, 0 skips) and `R CMD check --as-cran` gives 0 errors, 0
+warnings, 3 NOTEs. The port itself is not written: the unit-testing
+workflow is stopped at its Phase 2 gate on
+`additional_context/test-plan_2026-12-04_donor-wls.md`, which waits for
+Kevin's answers (31 `[DECISION]` and 4 `[?]` bullets, further `[?]` inside
+test bullets).
+
 
 **The Green cohort was split in half twice, a fourth bank was built, and
 the beyond-score report has a second version with the final
@@ -195,8 +211,8 @@ is labelled as the build machine's (session 28). The CI fix is untested until
 **What stands between the package and a submission**:
 
 - deciding what the real-data result of session 22 means for the default cap;
-- rewording `?compute_log_fold_change`'s caveat;
-- Q-LFC-2 and Q-LFC-3;
+- the port of `donor_wls@esvd_nofloor` (the package reports no fold change
+  until it lands);
 - `Authors@R`;
 - the misspelled argument names;
 - the rank-deficiency refusal, which now bites the ASD article's own design;
@@ -205,6 +221,26 @@ is labelled as the build machine's (session 28). The CI fix is untested until
 `CRAN_READINESS.md` §0.3 is the list.
 
 ## Key Methodological Details
+
+- **The rule file fails on inputs the banks never gave it** (probe of
+  2026-12-04, `additional_context/test-plan_2026-12-04_donor-wls_probe_claude.R`):
+  an all-zero gene gets a finite logFC and the cohort's smallest SE and
+  moves the other genes' SE by up to 13%; a donor covariate constant only
+  up to 1e-12 is dropped from the design (exact `==`); the donor's arm is
+  its first cell's; a `dgCMatrix` is refused by `rowsum()`; fewer than 4
+  genes, zero residual df and unnamed genes die inside `smooth.spline()` or
+  `data.frame()`; one donor in an arm runs silently. The invariances hold
+  (cell order, donor names, arm swap, library scale, to 1e-10).
+- **The stored `case_var` / `control_var` were never read for the
+  p-value**; `.compute_df()` and `compute_test_per_gene()` recompute the
+  arm variances, which is why they could be deleted with the logFC code.
+- **A diet object has neither counts nor covariates**, so the port has to
+  run inside `eSVD()` before the diet, or take `seurat_obj` as
+  `recompute_pvalue()` does.
+- **`devtools::document()` under roxygen2 8.1.1 rewrites `DESCRIPTION`**
+  (`RoxygenNote: 7.3.3` becomes `Config/roxygen2/version: 8.1.1`); the
+  rewrite was reverted on 2026-12-04. `R CMD build` needs
+  `RSTUDIO_PANDOC` set to RStudio's `quarto/bin/tools` folder.
 
 - **`donor_wls` breaks on donors that are outliers on the log scale, and
   the share is measurable without a fit.** Over genes with under 80%
@@ -744,6 +780,25 @@ is labelled as the build machine's (session 28). The CI fix is untested until
 
 ## Open Questions / Next Steps
 
+**From the port (session 39):**
+
+00000A. **Answer `additional_context/test-plan_2026-12-04_donor-wls.md`**
+        in place (`[[kevin: ...]]`), §1 first (name, where it runs, diet
+        objects, stored names, the Wald p-value, the outlying-donor
+        fall-back, objects saved by 1.2.0), then the P decisions of §0 and
+        R4 (the estimand: difference of mean log donor expression, not a
+        ratio of arithmetic means). Then say which IDs to implement
+        (Phase 3, in a fresh session).
+00000B. Review and commit the deletion on `kevin` (nothing is committed or
+        pushed).
+00000C. `vignettes/articles/asd.Rmd` lost its standard-error section and
+        two figures, and its volcano chunks read an `NA` `logFC`; the
+        rendered `asd.html` and `eSVD2.html` are stale. Rewrite with the
+        port (plan item D4).
+00000D. A bank rebuilt with the current package gives `NA` for the
+        `stored`, `null_rescaled` and `deshrunk` rules (they read the
+        deleted vectors); saved 1.2.0 fits are unaffected.
+
 **From the Green study and the second beyond-score report (session 38):**
 
 0000A. **Review the three writeups and the final recommendation**
@@ -852,13 +907,6 @@ is labelled as the build machine's (session 28). The CI fix is untested until
 
 **From the SE exploration (session 30), newest first:**
 
-0a. **Decide whether eSVD2 should store a Wald SE.** The summary recommends:
-    `compute_test_statistic()` and `compute_test_per_gene()` store the
-    between-donor variance of the posterior donor means and of the unshrunk
-    donor means (`A / library`) beside the within term; `compute_log_fold_change()`
-    takes which variance forms the SE; `report_results()` adds the Wald SE
-    and the null-shifted logFC. Also whether the shifted logFC should
-    become the reported `logFC`.
 0b. **Server job for Was2CoDE**: recompute the posterior stage from Tati's
     stored fits (minutes per cohort) to get the unshrunk-donor-mean SE for
     the four cohorts, then redo Figure 4b/4d with eSVD-DE included; check
@@ -869,8 +917,9 @@ is labelled as the build machine's (session 28). The CI fix is untested until
     live with it, or fit the null on a narrower central window.
 
 
-**Decisions for Kevin, newest first.** Q-LFC-2 and Q-LFC-3 are in
-`UNIT_TEST_PLAN.md` §2.18; the full list is `CRAN_READINESS.md` §0.3.
+**Decisions for Kevin, newest first.** The full list is
+`CRAN_READINESS.md` §0.3; `UNIT_TEST_PLAN.md` §2.18 (T-LFC) describes code
+and tests that no longer exist.
 
 0. **Review and commit the rename of session 21.** Also decide whether the
    26 `*_claude.*` files under `additional_context/` lose the suffix too
@@ -889,14 +938,6 @@ is labelled as the build machine's (session 28). The CI fix is untested until
 0e. `plot_fitted_vs_observed()` resets the caller's random stream
     (`seed_number = 10`). Keep it, default to `NULL`, or restore the stream on
     exit?
-1. **Q-LFC-1**: coverage under the cap has been measured (see Key details).
-   What remains is to reword the caveat in `?compute_log_fold_change`, which
-   still describes the uncapped case.
-2. **Q-LFC-2**: keep the warning from `compute_test_statistic.default()` on a
-   non-positive arm mean, or return `NA` silently from the matrix method?
-3. **Q-LFC-3**: the names `log2fc_vec` / `log2fc_se_vec` and `logFC_se`.
-4. Is the mixture variance (per-cell posterior variance, not divided by the
-   cells per individual) the intended variance for a reported SE?
 5. `Authors@R`: add Yixuan Qiu and Kathryn Roeder as `aut`? Also use one
    spelling of Kevin's name.
 6. Rename `bool_library_includes_interept` / `library_multipler` now or
@@ -921,8 +962,6 @@ is labelled as the build machine's (session 28). The CI fix is untested until
 
 **Ready to start, blocked on nothing:**
 
-16. Vet `tests/testthat/test_compute_log_fold_change.R`, which was
-    committed in `d49e402` without a recorded vet.
 16b. Make `sparse_na` work as NEWS says, or reword the NEWS item.
 16c. Review the consolidated `NEWS.md` (session 23): whether to keep one
     1.2.0 section or restore the 1.1.0 / 1.0.2 milestones.
@@ -932,5 +971,4 @@ is labelled as the build machine's (session 28). The CI fix is untested until
     T-POST-14 (whether `alpha_max` ever binds).
 19. Commit and push `master` so the GitHub Action redeploys the public
     pkgdown site; confirm the `EnhancedVolcano` fix there.
-20. Optional: `.compute_df()` could read the stored `case_var` /
-    `control_var`; the `.split_individuals_by_arm()` refactor.
+20. Optional: the `.split_individuals_by_arm()` refactor.

@@ -195,8 +195,7 @@ table(eSVD_obj$gene_status)
 ```
  [1] "param"         "latest_Fit"    "case_control"  "individual"   
  [5] "fit_Second"    "teststat_vec"  "case_mean"     "control_mean" 
- [9] "case_var"      "control_var"   "log2fc_vec"    "log2fc_se_vec"
-[13] "pvalue_list"   "gene_status"  
+ [9] "pvalue_list"   "gene_status"  
 ```
 
 ```
@@ -207,13 +206,14 @@ analyzed all_zero
 # Reporting the results
 
 `eSVD2::report_results()` collects the results into a data frame with one
-row per gene: the log2 fold change (`logFC`, the log2 of the ratio of the
-case donors' mean to the control donors' mean), its standard error
-(`logFC_se`), the p-value on three scales (`log10pvalue` is minus its log10,
+row per gene: the p-value on three scales (`log10pvalue` is minus its log10,
 which keeps the ranking when `pvalue` underflows to 0), the
 Benjamini-Hochberg adjusted p-value (`pvalue_adj`) and `nuisance_status`,
 what the over-dispersion estimate did with the gene (see the diagnostics
-section). Ranking by `log10pvalue` gives the most significant genes.
+section). The columns `logFC` and `logFC_se` are placeholders for the log2
+fold change and its standard error; this version of the package does not
+compute them, so both are `NA`. Ranking by `log10pvalue` gives the most
+significant genes.
 
 ```{r report, eval = FALSE}
 result_df <- eSVD2::report_results(eSVD_obj)
@@ -224,21 +224,21 @@ sum(result_df$pvalue_adj <= 0.05)
 
 ```
               genes  logFC logFC_se log10pvalue   pvalue pvalue_adj nuisance_status
-TTF2           TTF2 -0.815    0.259        9.51 3.11e-10   2.05e-06          capped
-CIRBP         CIRBP -0.540    0.181        8.89 1.29e-09   4.24e-06          capped
-SLITRK4     SLITRK4  0.579    0.223        8.68 2.11e-09   4.64e-06          capped
-LINC00657 LINC00657  0.496    0.205        7.81 1.55e-08   2.55e-05          capped
-ATP2B1       ATP2B1  0.233    0.105        7.29 5.17e-08   6.23e-05       estimated
-SERINC1     SERINC1  0.429    0.189        7.25 5.66e-08   6.23e-05          capped
-QTRT1         QTRT1 -0.633    0.247        7.06 8.68e-08   8.19e-05          capped
-GABRG2       GABRG2  0.412    0.187        6.90 1.26e-07   1.04e-04       estimated
-SSX2IP       SSX2IP  0.295    0.137        6.79 1.63e-07   1.19e-04          capped
-FAM171B     FAM171B  0.308    0.143        6.70 1.98e-07   1.30e-04          capped
-CAMK2N1     CAMK2N1  0.486    0.207        6.56 2.75e-07   1.48e-04       estimated
-MX2             MX2 -1.392    0.533        6.54 2.90e-07   1.48e-04          capped
-DPYSL2       DPYSL2  0.221    0.106        6.54 2.91e-07   1.48e-04       estimated
-GABRB2       GABRB2  0.264    0.129        6.46 3.47e-07   1.64e-04       estimated
-SAT2           SAT2 -0.659    0.267        6.29 5.10e-07   2.12e-04          capped
+TTF2           TTF2    NA       NA        9.51 3.11e-10   2.05e-06          capped
+CIRBP         CIRBP    NA       NA        8.89 1.29e-09   4.24e-06          capped
+SLITRK4     SLITRK4    NA       NA        8.68 2.11e-09   4.64e-06          capped
+LINC00657 LINC00657    NA       NA        7.81 1.55e-08   2.55e-05          capped
+ATP2B1       ATP2B1    NA       NA        7.29 5.17e-08   6.23e-05       estimated
+SERINC1     SERINC1    NA       NA        7.25 5.66e-08   6.23e-05          capped
+QTRT1         QTRT1    NA       NA        7.06 8.68e-08   8.19e-05          capped
+GABRG2       GABRG2    NA       NA        6.90 1.26e-07   1.04e-04       estimated
+SSX2IP       SSX2IP    NA       NA        6.79 1.63e-07   1.19e-04          capped
+FAM171B     FAM171B    NA       NA        6.70 1.98e-07   1.30e-04          capped
+CAMK2N1     CAMK2N1    NA       NA        6.56 2.75e-07   1.48e-04       estimated
+MX2             MX2    NA       NA        6.54 2.90e-07   1.48e-04          capped
+DPYSL2       DPYSL2    NA       NA        6.54 2.91e-07   1.48e-04       estimated
+GABRB2       GABRB2    NA       NA        6.46 3.47e-07   1.64e-04       estimated
+SAT2           SAT2    NA       NA        6.29 5.10e-07   2.12e-04          capped
 ```
 
 ```
@@ -246,117 +246,16 @@ SAT2           SAT2 -0.659    0.267        6.29 5.10e-07   2.12e-04          cap
 ```
 
 243 of the 6,599 genes are significant at FDR 0.05 (336 at FDR 0.10). The
-most significant gene, `TTF2`, is lower in the ASD donors by a factor of
-about 1.8 (a log2 fold change of -0.81); 22 of the 30 most significant genes
-are higher in ASD. Notice the last column: most of the top genes had their
+most significant gene is `TTF2`. Notice the last column: most of the top genes had their
 over-dispersion capped, which the diagnostics section returns to.
-
-# The log fold change and its standard error
-
-From version 1.2.0 every analysis reports, for each gene, the log2 fold
-change between the case and the control donors and a standard error for it.
-Both are stored on the object as `eSVD_obj$log2fc_vec` and
-`eSVD_obj$log2fc_se_vec`, and `report_results()` copies them into `logFC`
-and `logFC_se`. Three things to know about the standard error:
-
-- It is a delta-method standard error of `log2(case_mean / control_mean)`,
-  built from the two per-arm variances that the test statistic divides by,
-  and it is divided by the number of **donors** in each arm, not the number
-  of cells. That puts it on the same footing as the standard error of a
-  pseudobulk method such as DESeq2, dreamlet or NEBULA.
-- `logFC / logFC_se` is not the statistic behind `pvalue`. The test is
-  computed on the linear scale and calibrated with an empirical null across
-  genes, so a gene's p-value and its fold-change interval do not have to
-  agree exactly.
-- It accounts for the variation between donors and within donors given the
-  fit, but not for the uncertainty of the fit itself. See
-  `?eSVD2::compute_log_fold_change` for the details.
-
-The first figure draws the standard error against the gene's mean count,
-colored by `nuisance_status`. The standard error falls with the mean count, from about 10 on the log2
-scale for the rarest genes to about 0.1 for the most expressed, and at a
-given count it depends little on whether the rate was estimated or capped.
-The genes at the boundary (no finite maximum-likelihood rate) have a larger
-standard error for their count than the others.
-
-```{r logfc_se, eval = FALSE}
-fit <- eSVD_obj[[eSVD_obj$latest_Fit]]
-se_df <- data.frame(
-  gene = names(eSVD_obj$log2fc_se_vec),
-  mean_count = fit$gene_mean_count_vec[names(eSVD_obj$log2fc_se_vec)],
-  log2fc_se = eSVD_obj$log2fc_se_vec,
-  nuisance_status = fit$nuisance_status[names(eSVD_obj$log2fc_se_vec)]
-)
-plot1 <- ggplot2::ggplot(se_df, ggplot2::aes(x = mean_count,
-                                             y = log2fc_se,
-                                             color = nuisance_status))
-plot1 <- plot1 + ggplot2::geom_point(alpha = 0.4, size = 0.8)
-plot1 <- plot1 + ggplot2::scale_x_log10() + ggplot2::scale_y_log10()
-plot1 <- plot1 + ggplot2::labs(x = "Mean count of the gene",
-                               y = "Standard error of log2 fold change",
-                               color = "Nuisance status")
-plot1 <- plot1 + ggplot2::theme_bw()
-plot(plot1)
-```
-
-```{r logfc_se_figure, out.width = "600px", fig.align="center", echo = FALSE, fig.cap=c("Standard error of the log2 fold change against the gene's mean count")}
-knitr::include_graphics("logfc_se.png")
-```
-
-The second figure is a forest plot of the 30 most significant genes: the
-log2 fold change with an interval of plus or minus two standard errors,
-with the genes that Gandal et al. (2022) found differentially expressed in
-bulk ASD cortex in a different color. Eleven of the 30 are Gandal et al. genes. For these 30 genes the interval
-excludes zero, but that is not true of the significant genes as a whole:
-for 87 percent of the 243 genes at FDR 0.05, the interval of plus or minus
-two standard errors covers zero. The two answer different questions. The
-p-value comes from the Welch statistic after the empirical null has
-recentered and rescaled it across genes (here the null was estimated to have
-mean -0.15 and standard deviation 0.42 on the Gaussian scale, so the
-statistics are spread more tightly than a standard normal and the
-calibration makes more genes significant), while the interval takes the
-fold change and its standard error at face value.
-
-```{r logfc_forest, eval = FALSE}
-data("gandal_df", package = "eSVD2")
-gandal_genes <- gandal_df[which(gandal_df[, "WholeCortex_ASD_FDR"] <= 0.05),
-                          "external_gene_name"]
-gandal_genes <- intersect(gandal_genes, result_df$genes)
-
-top_df <- result_df[seq_len(30), ]
-top_df$gene_set <- ifelse(top_df$genes %in% gandal_genes,
-                          "Gandal et al.", "other")
-top_df$genes <- factor(top_df$genes, levels = rev(top_df$genes))
-plot1 <- ggplot2::ggplot(top_df, ggplot2::aes(x = genes,
-                                              y = logFC,
-                                              color = gene_set))
-plot1 <- plot1 + ggplot2::geom_hline(yintercept = 0, linetype = "dashed",
-                                     color = "gray50")
-plot1 <- plot1 + ggplot2::geom_pointrange(
-  ggplot2::aes(ymin = logFC - 2 * logFC_se, ymax = logFC + 2 * logFC_se)
-)
-plot1 <- plot1 + ggplot2::coord_flip()
-plot1 <- plot1 + ggplot2::scale_color_manual(
-  values = c("Gandal et al." = "coral", "other" = "navy")
-)
-plot1 <- plot1 + ggplot2::labs(
-  x = NULL,
-  y = "log2 fold change (ASD over control), +/- 2 SE",
-  color = NULL
-)
-plot1 <- plot1 + ggplot2::theme_bw()
-plot(plot1)
-```
-
-```{r logfc_forest_figure, out.width = "500px", fig.align="center", echo = FALSE, fig.cap=c("The 30 most significant genes: log2 fold change with +/- 2 standard errors")}
-knitr::include_graphics("logfc_forest.png")
-```
 
 # Volcano plots
 
 To visualize the p-values, we plot a volcano plot where the x-axis is the
 stored log2 fold change and the y-axis the negative log10 p-value. The
-dotted horizontal line is the p-value at the FDR cutoff of 0.05.
+dotted horizontal line is the p-value at the FDR cutoff of 0.05. (The
+figures below were drawn by eSVD2 1.2.0, which stored a log2 fold change;
+with the `logFC` column `NA` in this version the chunks draw no points.)
 
 To give the volcano plot some biological interpretation, we mark the genes
 found in Gandal et al. (see
