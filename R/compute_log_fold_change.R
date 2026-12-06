@@ -64,7 +64,12 @@
 #'   indicator, and every covariate that is constant within each tested
 #'   individual. A covariate that is, across the tested individuals, nearly
 #'   a combination of the columns before it is dropped with a warning; the
-#'   fold change is then not adjusted for it.
+#'   fold change is then not adjusted for it. A covariate that varies
+#'   within an individual is not in this design; it is adjusted for through
+#'   the library of step 1, which holds it when \code{compute_posterior}
+#'   was run with \code{bool_covariates_as_library = TRUE} (the default).
+#'   With \code{FALSE} such a covariate is in neither place: the function
+#'   warns, naming it, and the fold change is not adjusted for it.
 #'   \item One offset per individual (the median over genes of its
 #'   least-squares residuals) is removed, and the variance of a log
 #'   expression is modelled as \eqn{\tau^2 + \phi / \mu}, with \eqn{\mu} the
@@ -124,7 +129,8 @@
 #' \code{"none"}), \code{log2fc_design_kept} and
 #' \code{log2fc_design_dropped} (character vectors: the covariates that
 #' entered the individual-level design, and those dropped from it as
-#' dependent).
+#' dependent). The entry \code{log2fc_error}, which \code{eSVD} writes
+#' when its own call of this function stopped, is removed.
 #' @references Smyth, G. K. (2004). Linear models and empirical Bayes
 #' methods for assessing differential expression in microarray experiments.
 #' \emph{Statistical Applications in Genetics and Molecular Biology}, 3(1).
@@ -262,6 +268,9 @@ compute_log_fold_change.eSVD <- function(input_obj,
                                                       res$null_method,
                                                       res$design_kept,
                                                       res$design_dropped)
+  # `eSVD()` records here the message of a call that stopped; this call
+  # did not, so the record no longer describes the pair.
+  input_obj$param[["log2fc_error"]] <- NULL
 
   input_obj
 }
@@ -405,6 +414,55 @@ compute_log_fold_change.eSVD <- function(input_obj,
   invisible(TRUE)
 }
 
+#' Warn about covariates the fold change is adjusted for nowhere
+#'
+#' The fold change adjusts for a covariate in one of two places: the
+#' library (the columns \code{.nuisance_library_idx} names, which follow
+#' the posterior's settings) or the donor-level design (the covariates that
+#' are constant within every tested donor). With
+#' \code{bool_covariates_as_library = FALSE} a covariate that varies within
+#' donors is in neither, and a difference of its mean between the arms
+#' stays in the fold change. A covariate that \code{.donor_design} dropped
+#' as dependent has that function's own warning and is not repeated here.
+#' With \code{bool_covariates_as_library = TRUE} every covariate is in the
+#' library and nothing is warned about.
+#'
+#' @param covariates,case_control_variable,bool_covariates_as_library,bool_library_includes_interept,library_size_variable
+#'                     See \code{.compute_log_fold_change}.
+#' @param design_list  The value of \code{.donor_design}.
+#'
+#' @returns The names of the unadjusted covariates, invisibly.
+#' @noRd
+.warn_unadjusted_covariates <- function(covariates,
+                                        design_list,
+                                        case_control_variable,
+                                        bool_covariates_as_library,
+                                        bool_library_includes_interept,
+                                        library_size_variable){
+  library_idx <- .nuisance_library_idx(
+    covariates = covariates,
+    case_control_variable = case_control_variable,
+    library_size_variable = library_size_variable,
+    bool_covariates_as_library = bool_covariates_as_library,
+    bool_library_includes_interept = bool_library_includes_interept
+  )
+  unadjusted_vec <- setdiff(colnames(covariates),
+                            c("Intercept",
+                              case_control_variable,
+                              colnames(covariates)[library_idx],
+                              design_list$design_kept,
+                              design_list$design_dropped))
+  if(length(unadjusted_vec) > 0){
+    warning("covariate(s) `", paste0(unadjusted_vec, collapse = "`, `"),
+            "` vary within individuals, so they are not in the donor-level ",
+            "design, and they are not part of the library size ",
+            "(`bool_covariates_as_library = ", bool_covariates_as_library,
+            "`); the log fold change is not adjusted for them")
+  }
+
+  invisible(unadjusted_vec)
+}
+
 # ---- the worker --------------------------------------------------------------
 
 #' The log2 fold change and its standard error, on matrices
@@ -425,7 +483,11 @@ compute_log_fold_change.eSVD <- function(input_obj,
 #'                               \code{dat} in the same order, columns are
 #'                               matched to \code{covariates} by name.
 #' @param individual_vec         Factor or character vector, the individual
-#'                               of each cell. No \code{NA}.
+#'                               of each cell, in the order of the rows of
+#'                               \code{dat}. No \code{NA}. It is used by
+#'                               position; names that are the row names of
+#'                               \code{dat} in another order are an error,
+#'                               any other names are ignored.
 #' @param case_individuals       The individuals of the case arm.
 #' @param control_individuals    The individuals of the control arm.
 #' @param case_control_variable  The name of the case-control column of
@@ -434,7 +496,9 @@ compute_log_fold_change.eSVD <- function(input_obj,
 #'                               Which columns form the library; see
 #'                               \code{.nuisance_library_idx}.
 #' @param block_size             Number of cells whose cell-by-gene library
-#'                               is held dense at one time.
+#'                               is held dense at one time; a whole number
+#'                               of at least 1. Read by
+#'                               \code{.compute_unfloored_library} alone.
 #' @param min_cells_per_individual  See \code{compute_test_statistic}.
 #' @param verbose                Integer; \code{0} is silent.
 #'
@@ -504,6 +568,14 @@ compute_log_fold_change.eSVD <- function(input_obj,
                                case_control_variable = case_control_variable)
   .check_log2fc_residual_df(num_donors = length(donor_vec),
                             num_columns = ncol(design_list$design_mat))
+  .warn_unadjusted_covariates(
+    covariates = covariates,
+    design_list = design_list,
+    case_control_variable = case_control_variable,
+    bool_covariates_as_library = bool_covariates_as_library,
+    bool_library_includes_interept = bool_library_includes_interept,
+    library_size_variable = library_size_variable
+  )
 
   if(verbose > 0) print("Fitting the weighted regressions")
   wls_list <- .donor_wls(
@@ -586,7 +658,8 @@ compute_log_fold_change.eSVD <- function(input_obj,
 #' floors it at \code{library_min}). The cells-by-genes matrix is formed
 #' \code{block_size} cells at a time and never held whole. The columns of
 #' \code{z_mat} are matched to those of \code{covariates} by name; the two
-#' sets of names must be equal.
+#' sets of names must be equal. Stops when \code{block_size} is not one
+#' whole number of at least 1.
 #'
 #' @param covariates,z_mat,individual_vec,case_control_variable,bool_covariates_as_library,bool_library_includes_interept,block_size,library_size_variable
 #'                   See \code{.compute_log_fold_change}.
@@ -606,8 +679,14 @@ compute_log_fold_change.eSVD <- function(input_obj,
                                        library_size_variable = "Log_UMI"){
   stopifnot(!is.null(colnames(covariates)),
             !is.null(colnames(z_mat)),
-            nrow(covariates) == length(individual_vec),
-            block_size >= 1)
+            nrow(covariates) == length(individual_vec))
+  # `seq(1, n, by = 2.5)` runs: a fractional size skips some cells and
+  # counts others twice, and the sums are finite and wrong.
+  if(length(block_size) != 1 || !is.finite(block_size) ||
+     block_size < 1 || block_size %% 1 != 0){
+    stop("`block_size` = ", paste0(block_size, collapse = ", "),
+         " must be one whole number of at least 1")
+  }
   only_covariates <- setdiff(colnames(covariates), colnames(z_mat))
   only_z <- setdiff(colnames(z_mat), colnames(covariates))
   if(length(only_covariates) > 0 || length(only_z) > 0){
@@ -655,8 +734,10 @@ compute_log_fold_change.eSVD <- function(input_obj,
 #' Donor sums of the counts and of the library, and the log donor expression
 #'
 #' Step 2 of the rule. The counts are summed by a sparse indicator product,
-#' so a sparse \code{dat} is never densified. Stops when a summed library is
-#' zero or not finite, naming the first gene and donor.
+#' so a sparse \code{dat} is never densified. Stops when a summed count is
+#' not finite and when a summed library is zero or not finite, naming the
+#' first gene and donor, and when \code{individual_vec} is named by the
+#' row names of \code{dat} in another order.
 #'
 #' @param dat,covariates,z_mat,individual_vec,case_control_variable,bool_covariates_as_library,bool_library_includes_interept,block_size,library_size_variable
 #'                   See \code{.compute_log_fold_change}.
@@ -692,12 +773,33 @@ compute_log_fold_change.eSVD <- function(input_obj,
     stop("the row names of `covariates` and of `dat` must be the same ",
          "cells in the same order")
   }
+  # The individuals are used by position. When the vector is named by the
+  # cells of `dat` in another order, it would be read against the wrong
+  # cells, and it is refused. Names that are not the cells of `dat` are
+  # ignored: `lookup_vec[as.character(x)]` leaves the lookup's names on its
+  # value, and such a vector is in the right order.
+  if(!is.null(rownames(dat)) && !is.null(names(individual_vec)) &&
+     !identical(rownames(dat), names(individual_vec)) &&
+     setequal(rownames(dat), names(individual_vec))){
+    stop("`individual_vec` is named by the cells of `dat` in another order ",
+         "than the rows of `dat`; reorder it to the rows of `dat`")
+  }
   donor_vec <- as.character(donor_vec)
 
   indicator_mat <- .donor_indicator(individual_vec = individual_vec,
                                     donor_vec = donor_vec)
   count_sum <- as.matrix(Matrix::crossprod(indicator_mat, dat))
   dimnames(count_sum) <- list(donor_vec, colnames(dat))
+  # `initialize_esvd()` zeroes NA counts, so only an object edited since can
+  # reach this; the sum would otherwise travel on to the variance model,
+  # whose stop blames the fit.
+  bool_bad <- !is.finite(count_sum)
+  if(any(bool_bad)){
+    arr_idx <- which(bool_bad, arr.ind = TRUE)
+    stop(sum(bool_bad), " summed count(s) are not finite, the first for gene `",
+         colnames(dat)[arr_idx[1, 2]], "` and individual `",
+         donor_vec[arr_idx[1, 1]], "`; `dat` has NA or infinite entries")
+  }
   library_sum <- .compute_unfloored_library(
     covariates = covariates,
     z_mat = z_mat,
@@ -717,7 +819,8 @@ compute_log_fold_change.eSVD <- function(input_obj,
     stop(sum(bool_bad), " summed fitted library size(s) are zero or not ",
          "finite, the first for gene `", colnames(dat)[arr_idx[1, 2]],
          "` and individual `", donor_vec[arr_idx[1, 1]],
-         "`; the fitted coefficients of that gene are out of range")
+         "`; the covariates or the fitted coefficients of that gene are ",
+         "missing or out of range")
   }
 
   list(count_sum = count_sum,

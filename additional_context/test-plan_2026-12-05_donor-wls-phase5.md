@@ -19,7 +19,12 @@ say which IDs to implement. Bullets tagged [verified: ...] were run on
 2026-12-05 against the working tree (`devtools::load_all()`, eSVD2 1.3.0)
 with `additional_context/test-plan_2026-12-05_donor-wls-phase5_probe_claude.R`;
 the probe's label is given in parentheses. Everything else is read from
-source. **Nothing in this file is in the code.**
+source. **As filed, nothing in this file was in the code. Kevin answered
+E1 to E10 the same day
+(`2026-12-05_test-plan-donor-wls_decisions_round5.txt`, kept beside this
+file); each answer is folded in below as `[[Kevin: ...]]` with what was
+built, and § Implementation status at the end gives the results. No
+question is open.**
 
 **Baseline:** 33 test files, 387 tests (2830 expectations) passing, 0 failing, 0 skipped under `NOT_CRAN=true`; `R CMD check --as-cran` `Status: 3 NOTEs` (new submission; top-level `figure`; HTML Tidy too old), with `[ FAIL 0 | WARN 0 | SKIP 20 | PASS 2385 ]` inside the check; R 4.5.1.
 
@@ -48,6 +53,15 @@ three are tests of behaviour already decided (E11 to E13).
   - Test if (a): `initialize_esvd()` stops naming the duplicated gene,
     dense and sparse. **Oracle:** `[invariant]` an error whose message
     holds the gene's name.
+  - [[Kevin: Let's go with your recommendation: "(a) initialize_esvd()
+    refuses duplicated or missing gene names, the same place D1 put the
+    negative-count check"]]
+  - **Built.** `initialize_esvd()` stops on no column names, on a missing
+    or empty name (with their number) and on a duplicated name (listing up
+    to five). Consequence: `.check_fit_is_named()` can no longer be
+    reached for the genes from an object `initialize_esvd()` built; it
+    stays for objects edited afterwards and for the cell names, which are
+    not required. No existing test passed an unnamed matrix.
 
 - **E2. [DECISION]** `block_size = 2.5` changes the numbers.
   `.compute_unfloored_library()` walks the cells with
@@ -61,6 +75,17 @@ three are tests of behaviour already decided (E11 to E13).
     against 0.0375 on the base cohort (OPT-4); sizes 1, 7 and 1e6 agree to
     1e-15 (OPT-2), and 0 is refused (OPT-3).
   - Test if (a): `block_size = 2.5` is an error. **Oracle:** `[invariant]`.
+  - [[Kevin: Let's go with your recommendation: " (a) the worker asserts
+    a whole number of at least 1". Can you tell me which functions need
+    `block_size`?]]
+  - **Answer to the question.** Three functions have the argument, all
+    unexported and all in `R/compute_log_fold_change.R`:
+    `.compute_log_fold_change()` (the worker) and `.summarize_donors()`
+    only pass it down; `.compute_unfloored_library()` is the one that
+    reads it. No exported function has it, so the default of 2000 is what
+    every user gets.
+  - **Built.** The check is in `.compute_unfloored_library()`, where
+    `block_size >= 1` already was: one finite whole number of at least 1.
 
 - **E3. [DECISION]** Under `options(warn = 2)` the guard of V3 still loses
   the fit. The handler in `eSVD()` reports the failure with `warning()`,
@@ -82,6 +107,14 @@ three are tests of behaviour already decided (E11 to E13).
   - Test if (b): with `intermediate_save` given and the step mocked to
     stop, the saved object has `pvalue_list`. **Oracle:** `[invariant]`
     the saved `teststat_vec` equals the returned one.
+  - [[Kevin: Let's go with your recommendation: "(b) as (a), and eSVD()
+    saves the object to intermediate_save once more after the p-values, so
+    that the file holds everything but the pair"]]
+  - **Built.** One `save()` before the fold change, on both routes;
+    `?eSVD` says what the file holds and what `warn = 2` does.
+    Consequence: on the diet route that file still holds `dat` and
+    `covariates` (the diet is applied after the fold change), as every
+    earlier save did.
 
 - **E4. [DECISION]** With `bool_covariates_as_library = FALSE`, a
   cell-level covariate is adjusted nowhere in the fold change. The library
@@ -105,6 +138,15 @@ three are tests of behaviour already decided (E11 to E13).
     genes there is no centring.
   - Test if (b): the warning names the covariate under `FALSE` and is
     absent under `TRUE`. **Oracle:** `[invariant]`.
+  - [[Kevin: Let's go with your recommendation: "(b) as (a), and the
+    function warns, naming the covariates, when the setting is FALSE and
+    at least one covariate is in neither the library nor the design"]]
+  - **Built.** `.warn_unadjusted_covariates()`, called by the worker after
+    the design is built. A covariate dropped from the design as dependent
+    keeps that warning alone and is not named twice. Consequence: inside
+    `eSVD()` the warning comes after the fit, since it needs the design;
+    code that turns warnings into errors loses the pair (not the fit, by
+    V3) on such a run.
 
 - **E5. [DECISION]** `eSVD()` turns every error of the last step into the
   warning of V3, including an error that is a bug of ours (a broken
@@ -121,6 +163,12 @@ three are tests of behaviour already decided (E11 to E13).
   - Test if (c): after a mocked failure `param$log2fc_error` holds the
     message; after `compute_log_fold_change()` succeeds on the same object
     the entry is gone. **Oracle:** `[invariant]`.
+  - [[Kevin: Let's go with your recommendation: "(c) as (a), and the
+    failure is recorded on the object"]]
+  - **Built.** The handler in `eSVD()` writes `param$log2fc_error`; the
+    method removes it on success. Consequence: V3's "no `log2fc_*` entry
+    in `param`" is now "no entry but `log2fc_error`" (`?eSVD` and NEWS
+    changed to say so).
 
 - **E6. [DECISION]** Three stops of the worker blame the wrong input. None
   is reachable from an object the package built (`initialize_esvd()`
@@ -137,6 +185,11 @@ three are tests of behaviour already decided (E11 to E13).
   fitted coefficients", and `report_results()` gives its own message.
   Recommend (b); all three are wording.
   - **[verified]** the three messages, as quoted.
+  - [[Kevin: Let's go with your recommendation: "(b) .summarize_donors()
+    stops by name on a count sum that is not finite, the library message
+    says "the covariates or the fitted coefficients", and report_results()
+    gives its own message"]]
+  - **Built**, all three.
 
 - **E7. [DECISION]** A named `individual_vec` whose names disagree with
   the row names of `dat` is used by position, silently (ALIGN-3). The
@@ -148,6 +201,18 @@ three are tests of behaviour already decided (E11 to E13).
   does for `covariates`. Recommend (b).
   - **[verified]** a permuted, named vector runs and returns numbers
     (`tau2` 0, every gene's fold change changed).
+  - [[Kevin: Let's go with your recommendation: "(b) when it has names,
+    the worker compares them with the row names of dat, as it does for
+    covariates"]]
+  - **Finding while building it.** Built literally (any names must equal
+    the row names), the check stopped the existing test I2, whose
+    `factor(new_name_vec[as.character(individual_vec)])` leaves the old
+    donor names on the vector: a lookup's leftovers, in the right cell
+    order. A user's script with the same idiom would have been refused.
+  - [[Kevin, asked in session: "Refuse only reordered cells"]]
+  - **Built.** `.summarize_donors()` stops only when the names are the
+    row names of `dat` in another order (same set, not identical). Any
+    other names are ignored, as before. I2 is untouched.
 
 - **E8. [DECISION]** The method swallows a misspelled argument through
   `...`: `compute_log_fold_change(obj, seurat_object = s)` on a diet
@@ -155,6 +220,8 @@ three are tests of behaviour already decided (E11 to E13).
   runs as if nothing was passed (harmless) (OBJ-12).
   Options: (a) leave, as every other S3 method of the package; (b) the
   method stops on a non-empty `...`. Recommend (a).
+  - [[Kevin: Let's go with your recommendation: "(a) leave, as every other
+    S3 method of the package"]] Nothing changed.
 
 - **E9. [DECISION]** Carried from `/code-review`, wording only: the
   example of `eSVD_helper()` calls `table(esvd_obj$gene_status)` inside an
@@ -162,6 +229,8 @@ three are tests of behaviour already decided (E11 to E13).
   shows (it predates the port). Options: (a) wrap it in `print()`;
   (b) leave. Recommend (a). The new example of
   `compute_log_fold_change()` had the same fault and was fixed with V6.
+  - [[Kevin: Let's go with your receommendation: "(a) wrap it in print()"]]
+    **Built.**
 
 - **E10. [?]** A non-integer count runs without a word (MISS-6: one entry
   set to 2.5). Nothing in `R/` asserts integer counts, and the Poisson
@@ -169,6 +238,12 @@ three are tests of behaviour already decided (E11 to E13).
   example ambient-corrected counts)? If not, the check belongs in
   `initialize_esvd()` beside D1's. Out of the port's scope; asked here
   because the probe met it.
+  - [[Kevin: Non-integer inputs are not allowed.]]
+  - **Built.** `initialize_esvd()` stops with the number of entries that
+    are not whole numbers, beside D1's check (dense and `dgCMatrix`; an
+    infinite entry is counted too). Consequence: ambient-corrected or
+    otherwise adjusted counts, which ran in 1.2.0, are an error; NEWS says
+    so. No existing test or example passed such a matrix.
 
 ## §1 — Tests of behaviour already decided
 
@@ -186,6 +261,11 @@ three are tests of behaviour already decided (E11 to E13).
   **Oracle:** `[invariant]` equality with the pair `eSVD()` stored.
   - **[verified: holds]** difference 0 (OBJ-5). X2 covers the diet route
     with the Seurat object as fitted, not reordered.
+  - **Correction (round 5).** OBJ-5 was vacuous: it reordered with
+    `seurat_obj[sample(...), sample(...)]`, and Seurat's `[` keeps the
+    object's own order, so the probe compared the object with itself. The
+    test builds the reordered object from reordered inputs, asserts that
+    both orders differ, and holds (1e-12).
 
 - **E13.** The pair does not move when the library is rescaled or the
   fitted coefficients are perturbed: `Log_UMI` shifted by `log(1e6)`
@@ -250,3 +330,57 @@ E1 and E2 first (silent wrong numbers, one line each). Then E3 and E5
 together, since both edit the guard of V3 in `eSVD()`. Then E4. E6 to E9
 are wording. E10 waits for the answer. E11 to E13 can be written at any
 point; they pass today.
+
+## Implementation status (round 5, 2026-12-05)
+
+Tests: `tests/testthat/test_log_fold_change_round5_claude.R`, 12 tests
+(E1, E2, E3, E4, E5, E6 twice, E7, E10, E11, E12, E13), written before the
+edits in `R/`. Against the unedited source E1 to E7 and E10 were red and
+E13 green; E11 and E12 were red through faults of the tests themselves
+(an integer compared with `expect_identical()`, and the reordering above),
+fixed before the source was touched.
+
+| ID | Where | Revert check (fix removed alone in a scratch copy) |
+|---|---|---|
+| E1 | `initialize_esvd()` | E1 red |
+| E2 | `.compute_unfloored_library()` | E2 red |
+| E3 | `eSVD()` | E3 red |
+| E4 | `.warn_unadjusted_covariates()`, called by the worker | E4 red |
+| E5 | `eSVD()` (record), `compute_log_fold_change.eSVD()` (clear) | E5 red, each half alone |
+| E6 | `.summarize_donors()` (two messages), `report_results()` | E6 red, each of the three alone |
+| E7 | `.summarize_donors()` | E7 red |
+| E8 | none | no test |
+| E9 | example of `eSVD_helper()` | no test |
+| E10 | `initialize_esvd()` | E10 red |
+
+### Code review of the round-5 diff (`/code-review`, 2026-12-05)
+
+Five findings. One was fixed: the whole-number check of E10 held about
+three copies of a dense `dat`; it now reads one column at a time (E10's
+test still passes, and its revert check still fails). Four need Kevin and
+are **not built**:
+
+- **R1. [DECISION]** E4's warning comes at the end of `eSVD()`, after the
+  fit, although it depends on the input alone. Under `options(warn = 2)`
+  it becomes an error of the last step and (by E3) the object is not
+  returned. Options: (a) leave; (b) `eSVD()` also raises it before the fit,
+  beside its two other pre-fit checks of the fold change, and the worker's
+  own is muffled inside `eSVD()` so it is not given twice. Recommend (b).
+- **R2. [DECISION]** E7's check is at the last step only.
+  `initialize_esvd()` stores a `metadata_individual` named by the cells in
+  another order without a word, and the test steps read it by position, so
+  the p-values are computed with the wrong donors before the fold change
+  refuses the vector (pre-existing). Options: (a) leave; (b)
+  `initialize_esvd()` makes the same comparison (same set of names,
+  another order: stop). Recommend (b).
+- **R3. [DECISION]** E10's check is exact: a count of `3 + 1e-12` (a
+  matrix that went through `expm1(log1p())`) is refused. Options: (a) keep
+  it exact, and have the message give the largest distance from a whole
+  number and suggest `round()`; (b) accept entries within a tolerance and
+  round them. Recommend (a): rounding silently is what "not allowed" rules
+  out.
+- **R4. [DECISION]** E3's new `save()` is unguarded: if it fails (a full
+  disk, a dropped network path) `eSVD()` stops with the p-values computed
+  and not returned. The four earlier saves are unguarded too, but stop
+  before the work is done. Options: (a) leave; (b) this last save turns its
+  error into a warning. Recommend (b).

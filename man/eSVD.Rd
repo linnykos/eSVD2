@@ -97,7 +97,13 @@ does not depend on it, so \code{recompute_pvalue}
 can change it afterwards without fitting again.}
 
 \item{intermediate_save}{\code{NULL}, or a file path at which the object is
-saved after each major stage.}
+saved (as \code{eSVD_obj}, by \code{save}) after
+each major stage, each save replacing the one
+before. The last save is after the p-values and
+before the log fold change, so the file holds
+everything but \code{log2fc_vec} and
+\code{log2fc_se_vec}; it still has \code{dat} and
+\code{covariates} whatever \code{bool_diet} is.}
 
 \item{k}{Number of latent dimensions; must not exceed the
 number of genes.}
@@ -130,8 +136,13 @@ log2 fold change and its standard error, see
 regression of the individuals' log expression, while the p-value comes
 from the posterior, so their ratio is not the statistic behind the
 p-value; if \code{compute_log_fold_change} stops, this function warns
-with its message and both vectors are \code{NA} for every gene, with no
-\code{log2fc_*} entry in \code{param}), \code{param}, \code{case_control},
+with its message and both vectors are \code{NA} for every gene, and the
+only \code{log2fc_*} entry in \code{param} is \code{log2fc_error}, the
+message, which a later successful \code{compute_log_fold_change} on the
+object removes; under \code{options(warn = 2)} that warning is an error
+and nothing is returned, and the fit and its p-values are then in the
+file \code{intermediate_save}, if one was given), \code{param},
+\code{case_control},
 \code{individual}, \code{latest_Fit} and the fit it names (an
 \code{eSVD_Fit} with \code{x_mat}, \code{y_mat}, \code{z_mat},
 \code{nuisance_vec} and the other per-gene vectors of

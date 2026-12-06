@@ -8,10 +8,16 @@
 #'
 #' @param dat                      Dataset (either \code{matrix} or \code{dgCMatrix}) where the \eqn{n} rows represent cells
 #'                                 and \eqn{p} columns represent genes.
-#'                                 The rows and columns of the matrix should be named.
-#'                                 The entries are counts: a negative entry is an error that
-#'                                 gives the number of negative entries. This is the one place
-#'                                 the package checks the sign; the later steps rely on it.
+#'                                 The rows of the matrix should be named. The columns must be:
+#'                                 every gene needs a name and no two genes may share one, since
+#'                                 the later steps match the genes by name. A matrix without column
+#'                                 names, with a missing or empty one, or with a duplicated one is
+#'                                 an error that names the duplicated genes.
+#'                                 The entries are counts: a negative entry and an entry that is
+#'                                 not a whole number are each an error that gives the number of
+#'                                 such entries (\code{NA} entries are set to 0 first). This is
+#'                                 the one place the package checks the gene names, the sign and
+#'                                 the whole numbers; the later steps rely on it.
 #' @param covariates               \code{matrix} object with \eqn{n} rows with the same rownames as \code{dat} where the columns
 #'                                 represent the different covariates.
 #'                                 Notably, this should contain only numerical columns (i.e., all categorical
@@ -81,6 +87,26 @@ initialize_esvd <- function(dat,
   stopifnot(all(is.null(offset_variables)) ||
               (all(offset_variables %in% colnames(covariates)) && !"Intercept" %in% offset_variables))
 
+  # The later steps match the genes by name (`compute_log_fold_change()`
+  # stores its pair by name, `report_results()` uses the names as row
+  # names), so two genes of one name would silently share one result. The
+  # most upstream step refuses them once.
+  gene_vec <- colnames(dat)
+  if(is.null(gene_vec) || anyNA(gene_vec) || any(gene_vec == "")){
+    stop("`dat` needs gene names as column names, one for every gene; ",
+         if(is.null(gene_vec)) "it has none" else paste0(
+           sum(is.na(gene_vec) | gene_vec %in% ""), " are missing or empty"
+         ))
+  }
+  duplicated_vec <- unique(gene_vec[duplicated(gene_vec)])
+  if(length(duplicated_vec) > 0){
+    stop(length(duplicated_vec), " gene name(s) of `dat` are used by more ",
+         "than one column (", paste0(utils::head(duplicated_vec, 5),
+                                     collapse = ", "),
+         if(length(duplicated_vec) > 5) ", ..." else "",
+         "); the genes are matched by name, so every name must be unique")
+  }
+
   n <- nrow(dat); p <- ncol(dat)
   if(anyNA(covariates) || any(!is.finite(covariates))){
     stop("`covariates` contains NA or non-finite entries")
@@ -118,6 +144,23 @@ initialize_esvd <- function(dat,
   if(num_negative > 0){
     stop("`dat` has ", num_negative, " negative entries; counts must be ",
          "non-negative")
+  }
+
+  # The model is Poisson given the rate, so an entry that is not a whole
+  # number is not a count, and nothing downstream would notice it. An
+  # infinite entry is counted here as well. A dense matrix is read one
+  # column at a time, so that the check holds no second copy of it.
+  count_fractional <- function(vec) sum(!is.finite(vec) | vec != round(vec))
+  if(is.matrix(dat)){
+    num_fractional <- sum(vapply(seq_len(ncol(dat)), function(j){
+      count_fractional(dat[, j])
+    }, numeric(1)))
+  } else {
+    num_fractional <- count_fractional(dat@x)
+  }
+  if(num_fractional > 0){
+    stop("`dat` has ", num_fractional, " entries that are not integer ",
+         "counts; every entry must be a whole number")
   }
 
   # An all-zero gene makes glmnet warn and return the wrong lambda's fit,

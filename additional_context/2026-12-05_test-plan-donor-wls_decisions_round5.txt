@@ -1,0 +1,12 @@
+Responding to additional_context/test-plan_2026-12-05_donor-wls-phase5.md:
+
+* E1: Let's go with your recommendation: "(a) initialize_esvd() refuses duplicated or missing gene names, the same place D1 put the negative-count check"
+* E2: Let's go with your recommendation: " (a) the worker asserts a whole number of at least 1".  Can you tell me which functions need `block_size`?
+* E3: Let's go with your recommendation: "(b) as (a), and eSVD() saves the object to intermediate_save once more after the p-values, so that the file holds everything but the pair"
+* E4: Let's go with your recommendation: "(b) as (a), and the function warns, naming the covariates, when the setting is FALSE and at least one covariate is in neither the library nor the design"
+* E5: Let's go with your recommendation: "(c) as (a), and the failure is recorded on the object"
+* E6: Let's go with your recommendation: "(b) .summarize_donors() stops by name on a count sum that is not finite, the library message says "the covariates or the fitted coefficients", and report_results() gives its own message"
+* E7: Let's go with your recommendation: "(b) when it has names, the worker compares them with the row names of dat, as it does for covariates"
+* E8: Let's go with your recommendation: "(a) leave, as every other S3 method of the package"
+* E9: Let's go with your receommendation: "(a) wrap it in print()"
+* E10: Non-integer inputs are not allowed.

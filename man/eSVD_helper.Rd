@@ -81,7 +81,8 @@ the \code{eSVD} object returned by \code{eSVD} with the removed genes
 reinserted as described above and an added element \code{gene_status}.
 As in \code{eSVD}, if \code{compute_log_fold_change} stops, the function
 warns with its message and \code{log2fc_vec} and \code{log2fc_se_vec}
-are \code{NA} for every gene; the p-values are returned all the same.
+are \code{NA} for every gene; the p-values are returned all the same,
+and \code{param$log2fc_error} holds the message.
 }
 \description{
 The recommended entry point. It wraps \code{eSVD} in the five steps a
@@ -147,7 +148,7 @@ if(requireNamespace("SeuratObject", quietly = TRUE)){
                           seurat_obj = seurat_obj,
                           k = 2,
                           max_iter = 5)
-  table(esvd_obj$gene_status)
+  print(table(esvd_obj$gene_status))
   utils::head(report_results(esvd_obj))
 }
 }

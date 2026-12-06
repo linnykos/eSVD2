@@ -55,6 +55,19 @@
   negative entries. Such input already stopped, inside `glmnet`, with a
   message that did not say how many; code that matched the old message no
   longer matches.
+* **`initialize_esvd()` stops on a count that is not a whole number**, with
+  the number of such entries. Non-integer input (ambient-corrected or
+  otherwise adjusted counts) ran silently in 1.2.0 and is an error now; the
+  model is Poisson given the rate. `eSVD()` and `eSVD_helper()` reach the
+  same stop.
+* **`initialize_esvd()` stops on a count matrix whose genes are not named
+  uniquely**: no column names, a missing or empty name, or a name used by
+  two columns (the message lists them). All three ran in 1.2.0. With a
+  duplicated name every step up to `compute_pvalue()` worked by position
+  and `compute_log_fold_change()` then stored its pair by name, so the
+  first of the two genes received the second one's fold change and the
+  second was `NA`. A Seurat object cannot hold duplicated gene names, so
+  only a stage-by-stage analysis is affected.
 * `compute_log_fold_change()` stops when the arms recorded by the test step
   no longer agree with the object: a cell of a tested individual whose
   `case_control` entry was changed, or a tested individual with no cell
@@ -65,10 +78,25 @@
   positive part, too few distinct gene levels for the trend). When
   `compute_log_fold_change()` stops inside `eSVD()`, `eSVD()` warns with
   the step's message and returns the fit and its p-values with
-  `log2fc_vec` and `log2fc_se_vec` `NA` for every gene, and no `log2fc_*`
-  entry in `param`. Code that reads `param$log2fc_shift` after `eSVD()`
+  `log2fc_vec` and `log2fc_se_vec` `NA` for every gene. The message is
+  kept as `param$log2fc_error`, the only `log2fc_*` entry of `param` in
+  that case, and a later successful `compute_log_fold_change()` on the
+  object removes it. Code that reads `param$log2fc_shift` after `eSVD()`
   finds `NULL` in that case. `compute_log_fold_change()` called directly
-  still stops.
+  still stops. Under `options(warn = 2)` the warning is an error and
+  `eSVD()` returns nothing; `intermediate_save` is now written once more
+  after the p-values and before the fold change, so the file holds the fit
+  and its p-values.
+* **`compute_log_fold_change()` warns when a covariate is adjusted for
+  nowhere in the fold change.** With `bool_covariates_as_library = FALSE`
+  the library is the sequencing depth alone, and the individual-level
+  design takes only covariates that are constant within an individual, so
+  a covariate that varies within individuals is in neither. The warning
+  names such covariates. The default (`TRUE`) puts every covariate in the
+  library and does not warn.
+* `report_results()` stops with a message that names the vector when
+  `log2fc_vec` or `log2fc_se_vec` has no names or names other genes
+  (it stopped before, with a bare `stopifnot()` message).
 * `compute_log_fold_change()` stops, with a message that says so, on an
   object with no named case-control column (`initialize_esvd()` called
   with `case_control_variable = NULL` and `metadata_case_control`). The

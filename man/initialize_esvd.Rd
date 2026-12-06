@@ -21,10 +21,16 @@ initialize_esvd(
 \arguments{
 \item{dat}{Dataset (either \code{matrix} or \code{dgCMatrix}) where the \eqn{n} rows represent cells
 and \eqn{p} columns represent genes.
-The rows and columns of the matrix should be named.
-The entries are counts: a negative entry is an error that
-gives the number of negative entries. This is the one place
-the package checks the sign; the later steps rely on it.}
+The rows of the matrix should be named. The columns must be:
+every gene needs a name and no two genes may share one, since
+the later steps match the genes by name. A matrix without column
+names, with a missing or empty one, or with a duplicated one is
+an error that names the duplicated genes.
+The entries are counts: a negative entry and an entry that is
+not a whole number are each an error that gives the number of
+such entries (\code{NA} entries are set to 0 first). This is
+the one place the package checks the gene names, the sign and
+the whole numbers; the later steps rely on it.}
 
 \item{covariates}{\code{matrix} object with \eqn{n} rows with the same rownames as \code{dat} where the columns
 represent the different covariates.

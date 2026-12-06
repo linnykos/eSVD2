@@ -71,13 +71,19 @@ report_results <- function(input_obj){
     # than the statistics, and a pair in another gene order would otherwise
     # be reported against the wrong genes. An object without the pair gives
     # NA columns, so the layout of the data frame does not depend on it.
-    fill_by_name <- function(vec){
+    fill_by_name <- function(element_name){
+      vec <- input_obj[[element_name]]
       if(is.null(vec)) return(rep(NA_real_, length(genes)))
-      stopifnot(!is.null(names(vec)), setequal(names(vec), genes))
+      if(is.null(names(vec)) || !setequal(names(vec), genes)){
+        stop("`input_obj$", element_name, "` must be named by the genes of ",
+             "`input_obj$teststat_vec`, and it ",
+             if(is.null(names(vec))) "has no names" else "names other genes",
+             "; run `compute_log_fold_change()` on the object again")
+      }
       vec[genes]
     }
-    logFC <- fill_by_name(input_obj[["log2fc_vec"]])
-    logFC_se <- fill_by_name(input_obj[["log2fc_se_vec"]])
+    logFC <- fill_by_name("log2fc_vec")
+    logFC_se <- fill_by_name("log2fc_se_vec")
 
     nuisance_status <- .get_nuisance_status(input_obj = input_obj,
                                             genes = genes)

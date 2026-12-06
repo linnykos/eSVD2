@@ -1194,3 +1194,16 @@ would write first.
 - Finding (E1): a duplicated gene name gives the first gene the second's fold change in the stage-by-stage pipeline; (E2) a fractional `block_size` changes the numbers; (E3) `options(warn = 2)` defeats V3's guard; (E4) `bool_covariates_as_library = FALSE` leaves a cell-level covariate unadjusted.
 - Open: E1 to E10; whether `initialize_esvd()` should refuse a `NULL` case-control variable; D4, the rendered vignette and the pkgdown site.
 - `R CMD check --as-cran` on `eSVD2_1.3.0.tar.gz`, built after the last edit: `Status: 3 NOTEs` (new submission; top-level `figure`; HTML Tidy too old), the baseline, with `[ FAIL 0 | WARN 0 | SKIP 20 | PASS 2385 ]` inside the check.
+
+### [2026-12-05] (Session 49 — round-5 decisions of the `donor_wls` port built)
+- Kevin answered E1 to E10 (`additional_context/2026-12-05_test-plan-donor-wls_decisions_round5.txt`): every recommendation accepted, and E10 "Non-integer inputs are not allowed"; each answer is quoted beside its item in `test-plan_2026-12-05_donor-wls-phase5.md`.
+- Resolved (his E2 question): `block_size` is an argument of `.compute_log_fold_change()`, `.summarize_donors()` and `.compute_unfloored_library()` only, all unexported, and only the last reads it; the check is there.
+- Built E1 to E7, E9 and E10 tests first (`test_log_fold_change_round5_claude.R`, 12 tests with E11 to E13); E1 to E7 and E10 were red against the unedited source, and each fix removed alone in a scratch copy turns its test red (E5 and E6 by each half).
+- Decision (Kevin, asked in session): E7 built literally stopped the existing test I2, whose donor vector carries a lookup's leftover names; he chose "refuse only reordered cells", so names that are not the cells of `dat` are ignored and I2 is untouched.
+- Finding: the Phase 5 probe OBJ-5 behind E12 was vacuous, since Seurat's `[` does not reorder; the test builds a truly reordered object and holds at 1e-12.
+- Decision (Claude's, to confirm): E1's "missing gene names" was read as no column names, an `NA` name or an empty name; E4's warning is not repeated for a covariate the design already dropped with its own warning; E10 counts an infinite entry as not a whole number.
+- Consequence of E5: V3's "no `log2fc_*` entry in `param`" on the failure path is now "none but `log2fc_error`"; `?eSVD` and NEWS say so.
+- `/code-review`: five findings; the memory cost of E10's check on a dense matrix was fixed (column by column), four filed as R1 to R4 at the end of the Phase 5 plan.
+- Open: R1 to R4; review and rename of the two `_claude` test files; D4, the rendered vignette and the pkgdown site.
+- Suite under `NOT_CRAN=true`: 34 files, 399 tests, 2933 expectations, 0 failed, 0 skipped, 0 warnings.
+- `R CMD check --as-cran` on `eSVD2_1.3.0.tar.gz`, built after the last edit: `Status: 3 NOTEs` (CRAN incoming feasibility; top-level files; HTML version of manual), the baseline, with `[ FAIL 0 | WARN 0 | SKIP 20 | PASS 2488 ]` inside the check.

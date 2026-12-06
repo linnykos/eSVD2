@@ -83,7 +83,13 @@
 #'                          does not depend on it, so \code{recompute_pvalue}
 #'                          can change it afterwards without fitting again.
 #' @param intermediate_save \code{NULL}, or a file path at which the object is
-#'                          saved after each major stage.
+#'                          saved (as \code{eSVD_obj}, by \code{save}) after
+#'                          each major stage, each save replacing the one
+#'                          before. The last save is after the p-values and
+#'                          before the log fold change, so the file holds
+#'                          everything but \code{log2fc_vec} and
+#'                          \code{log2fc_se_vec}; it still has \code{dat} and
+#'                          \code{covariates} whatever \code{bool_diet} is.
 #' @param k                 Number of latent dimensions; must not exceed the
 #'                          number of genes.
 #' @param l2pen             L2 penalty for \code{opt_esvd}.
@@ -106,8 +112,13 @@
 #' regression of the individuals' log expression, while the p-value comes
 #' from the posterior, so their ratio is not the statistic behind the
 #' p-value; if \code{compute_log_fold_change} stops, this function warns
-#' with its message and both vectors are \code{NA} for every gene, with no
-#' \code{log2fc_*} entry in \code{param}), \code{param}, \code{case_control},
+#' with its message and both vectors are \code{NA} for every gene, and the
+#' only \code{log2fc_*} entry in \code{param} is \code{log2fc_error}, the
+#' message, which a later successful \code{compute_log_fold_change} on the
+#' object removes; under \code{options(warn = 2)} that warning is an error
+#' and nothing is returned, and the fit and its p-values are then in the
+#' file \code{intermediate_save}, if one was given), \code{param},
+#' \code{case_control},
 #' \code{individual}, \code{latest_Fit} and the fit it names (an
 #' \code{eSVD_Fit} with \code{x_mat}, \code{y_mat}, \code{z_mat},
 #' \code{nuisance_vec} and the other per-gene vectors of
@@ -451,6 +462,14 @@ eSVD <- function(batch_var_prefix, # a variable inside categorical_vars. Can be 
                                min_cells_per_individual = min_cells_per_individual)
   }
 
+  # The last save: everything but the fold change. Under `options(warn = 2)`
+  # the warning below is an error and no object is returned, and this file
+  # is then the only copy of the fit and its p-values.
+  if(!is.null(intermediate_save)){
+    save(eSVD_obj,
+         file = intermediate_save)
+  }
+
   if(verbose > 0) print("Computing the log fold change")
   # The fold change has stops that no check before the fit can make. An
   # error here would otherwise discard the fit and its p-values, so it is
@@ -468,6 +487,8 @@ eSVD <- function(batch_var_prefix, # a variable inside categorical_vars. Can be 
       na_vec <- stats::setNames(rep(NA_real_, length(gene_vec)), gene_vec)
       eSVD_obj[["log2fc_vec"]] <- na_vec
       eSVD_obj[["log2fc_se_vec"]] <- na_vec
+      # So that the object says why its pair is NA after the warning is gone.
+      eSVD_obj$param[["log2fc_error"]] <- conditionMessage(e)
       eSVD_obj
     }
   )

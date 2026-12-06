@@ -40,7 +40,8 @@ estimator of the empirical null that \code{multtest} used, or
 \code{"none"}), \code{log2fc_design_kept} and
 \code{log2fc_design_dropped} (character vectors: the covariates that
 entered the individual-level design, and those dropped from it as
-dependent).
+dependent). The entry \code{log2fc_error}, which \code{eSVD} writes
+when its own call of this function stopped, is removed.
 }
 \description{
 Computes, for every gene, a covariate-adjusted log2 fold change between
@@ -81,7 +82,12 @@ not used):
   indicator, and every covariate that is constant within each tested
   individual. A covariate that is, across the tested individuals, nearly
   a combination of the columns before it is dropped with a warning; the
-  fold change is then not adjusted for it.
+  fold change is then not adjusted for it. A covariate that varies
+  within an individual is not in this design; it is adjusted for through
+  the library of step 1, which holds it when \code{compute_posterior}
+  was run with \code{bool_covariates_as_library = TRUE} (the default).
+  With \code{FALSE} such a covariate is in neither place: the function
+  warns, naming it, and the fold change is not adjusted for it.
   \item One offset per individual (the median over genes of its
   least-squares residuals) is removed, and the variance of a log
   expression is modelled as \eqn{\tau^2 + \phi / \mu}, with \eqn{\mu} the
