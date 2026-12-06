@@ -2020,6 +2020,18 @@ One row per entry of `references/pitfalls.md`, in file order (99 bullets and
 - The rules not chosen, and the autoresearch harnesses.
 - Windows and Linux checks (open item 17 of `CLAUDE_kevin.md`).
 
+## § Implementation status
+
+- **Phase 3, 2026-12-05: tests written, red set reported.** 100 tests in
+  four `_claude` files under `tests/testthat/` and one helper. On the
+  working tree: D1a fails (as intended), 98 skip until the port exists, 1
+  passes as written. Against a trial port in a scratch copy: 375 of 378
+  tests of the whole suite pass. The report, with nine findings (F1 to F9)
+  of which four need an answer, is
+  `additional_context/red-set_2026-12-05_donor-wls.md`. Nothing in `R/` was
+  changed.
+- Phase 4 has not started.
+
 ## Suggested sequencing
 
 1. Done in pass 1: §1 (A1 to A11), the P decisions, R4 and C4.

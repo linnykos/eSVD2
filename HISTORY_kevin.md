@@ -1138,3 +1138,15 @@ would write first.
 - Follow-up the same day. Decision (Kevin): the three readings are confirmed (Q3's table whole; Q10's error covers a donor in both recorded vectors; G4's warning from the port only).
 - Open: Kevin asked what R1 (Q9) is meant to test; explained in conversation and under R1 in the plan, with the point that Q9's two options compare against the same rule file and differ only in whether the comparison runs on CRAN; awaiting whether he keeps (b).
 - Resolved: Kevin keeps Q9(b) after the explanation (R1, R2 and W1 read the rule file in place and skip under `R CMD check`), knowing that both options compare against the same file and differ only in whether the comparison runs on CRAN.
+
+### [2026-12-05] (Session 44 — Phase 3 of the `donor_wls` port: tests written, red set)
+- Wrote the tests of every ID of `additional_context/test-plan_2026-12-04_donor-wls.md` (100 tests, four `_claude` files and one helper) and the report `additional_context/red-set_2026-12-05_donor-wls.md`; nothing in `R/` or in an existing test changed, nothing committed.
+- Decision (Claude, for Kevin to change): the tests fix the unexported helpers' signatures and return elements, since the plan named the helpers and not their arguments; tabulated in the report.
+- A trial port was written in a scratch copy only to run the 98 tests that skip on the working tree; it is kept unreviewed under `additional_context/2026-12-05_donor-wls-trial-port/` and is not the implementation.
+- Finding F1: `stats::smooth.spline()`'s GCV choice makes the SE reproducible to about 1e-5 relative only (noise of 1e-15 in the variances moves the trend by 2e-5 to 6e-5; tighter `control.spar` does not help), so the plan's 1e-8 fails for I4 and one cell of R2; the plan's 2e-11 was measured on a fixture that did not sit on a flat criterion. Tests left at 1e-8 pending Kevin, per his I4 answer.
+- Finding F2: existing T-COH-11b (4 donors, two donor covariates) is refused by the up-front check Q11 asked for. Finding F3: the "uncentred" warning fires 31 times in 19 existing tests on the 20-gene fixture.
+- Finding F5: solving the normal equations on raw covariate columns, as the rule file does, is singular when a covariate has a large offset (G4e); the design must hold centred, scaled columns.
+- Plan error corrected in the test (F4): X6's oracle "an object built on the changed cohort from the start" is a refit and cannot equal a post-hoc rerun.
+- Mutation sweep, 35 faults in the trial port, all caught; it exposed that no test covered a method ignoring the recorded library settings (test L1 on the object added) and that G4a at noise 1e-9 cannot tell tolerance 1e-2 from 1e-7 (a test at 1e-3 and 0.1 added).
+- D1a fails today on the count only: `glmnet` already stops on a negative count with a message containing "negative".
+- Plan mode was not entered (Kevin: "proceed with your plan"); `/code-review` and `R CMD check` were not run, since no package code changed.

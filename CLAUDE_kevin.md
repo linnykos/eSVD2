@@ -30,6 +30,24 @@ Name the machine specifically enough that another collaborator can tell whether 
 
 ## Project Status (as of 2026-12-05)
 
+**The tests of the port are written and the unit-testing workflow is
+stopped at its Phase 3 gate (session 44, uncommitted).** 100 tests in four
+`_claude` files under `tests/testthat/` (`test_log_fold_change_helpers`,
+`test_compute_log_fold_change`, `test_log_fold_change_wiring`,
+`test_initialization`) and `helper-log-fold-change_claude.R`. On the
+working tree D1a fails as intended, 98 skip until the port exists
+(`.skip_without_port()`), 1 passes; the 278 existing tests are unchanged.
+Against a trial port written in a scratch copy, 375 of the suite's 378
+tests pass. The report is
+`additional_context/red-set_2026-12-05_donor-wls.md`: it lists the
+interface the tests fix (helper names, arguments, return elements), nine
+findings F1 to F9, and a 35-fault mutation sweep in which every fault is
+caught. The trial port is kept, unreviewed, in
+`additional_context/2026-12-05_donor-wls-trial-port/`. Nothing in `R/`,
+`DESCRIPTION` or any existing test changed. Waiting for Kevin's answers to
+F1, F2, F3 and F7 and his confirmation of F4 and F6; Phase 4 starts in a
+fresh session.
+
 **The test plan of the port has had two review passes and has no open
 question (session 43).** Kevin's answers
 (`additional_context/2026-12-05_test-plan-donor-wls_decisions_round1.txt`
@@ -46,8 +64,7 @@ no copy of the rule file ships; a tested donor whose cells disagree with
 its recorded arm is an error (this replaces pass 1's "no check" on P4);
 `eSVD()` checks the gene count and the residual df before fitting (new
 test X12). The plan opens with the whole estimator in formulas as
-decided. Still at the Phase 2 gate, waiting only for Kevin to say which
-IDs to implement: no test and no source written.
+decided. Kevin then said to implement every ID (see the paragraph above).
 Its math no longer uses `\operatorname` (session 41, committed as
 `d48c9ef`).
 What pass 1 fixed: the function is `compute_log_fold_change()`, one
@@ -69,9 +86,7 @@ of 1.1.0 is deleted: `compute_log_fold_change()`, the stored `log2fc_vec`,
 `logFC_se` as `NA` placeholders. The suite is green (27 files, 278 tests,
 1672 expectations, 0 skips) and `R CMD check --as-cran` gives 0 errors, 0
 warnings, 3 NOTEs. The port itself is not written: the unit-testing
-workflow is stopped at its Phase 2 gate on
-`additional_context/test-plan_2026-12-04_donor-wls.md` (see the paragraph
-above for where its review stands).
+workflow is stopped at its Phase 3 gate (see the first paragraph).
 
 
 **The Green cohort was split in half twice, a fourth bank was built, and
@@ -856,14 +871,30 @@ is labelled as the build machine's (session 28). The CI fix is untested until
 
 ## Open Questions / Next Steps
 
+**From the red set of the port (2026-12-05), to answer before Phase 4:**
+- F1: the SE is reproducible only to about 1e-5 relative, because
+  `stats::smooth.spline()`'s GCV choice moves with rounding noise (tighter
+  `control.spar` does not help; `multtest()` is symmetric to 4e-16). I4 and
+  one cell of R2 fail at the plan's 1e-8. Recommended: 1e-8 upstream of the
+  trend, 1e-4 on the SE, the shift and the centred fold change.
+- F2: existing test T-COH-11b (4 donors with `Sex` and `Age`) contradicts
+  the up-front residual-df check of Q11. Recommended: change its cohort.
+- F3: `eSVD()` on fewer than 50 genes warns "uncentred", 31 warnings in 19
+  existing tests on the 20-gene fixture. Recommended: `.esvd_run()` and
+  `.helper_run()` muffle it.
+- F7: W6 stops only on exactly zero variance constants. Recommended: leave.
+- To confirm: F4 (X6's oracle is the worker on the object's matrices, not a
+  refit) and F6 (M3's 5% holds on average and for 95% of genes; the largest
+  single difference is 10.5%).
+- Phase 4 list: `limma` in `Suggests:`; the design's covariate columns
+  centred and scaled (F5); `R CMD check --as-cran`.
+
 **From the port (session 39):**
 
-00000A. **Say which IDs of
-        `additional_context/test-plan_2026-12-04_donor-wls.md` to
-        implement** (no question is open after pass 2); Phase 3 then
-        starts in a fresh session. The three readings of pass 2 are confirmed
-        (Q3's table whole; Q10 covers a donor in both vectors; G4's
-        warning from the port only). Q9(b) was kept after the R1 explanation.
+00000A. **Answer the findings of
+        `additional_context/red-set_2026-12-05_donor-wls.md`** (listed
+        above); Phase 4, the port itself, then starts in a fresh session
+        and is built to the `_claude` tests without editing them.
 00000A2. Phase 4 work outside the new file: the non-negative-count
         check in `initialize_esvd()` (D1), `limma` in `Suggests` (A11),
         the documentation wording on posterior p-value against Wald-like

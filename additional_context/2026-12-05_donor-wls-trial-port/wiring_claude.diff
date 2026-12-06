@@ -1,0 +1,93 @@
+--- a/R/eSVD.R	2026-12-04 21:22:10
++++ b/R/eSVD.R	2026-12-05 16:33:41
+@@ -264,6 +264,23 @@
+   case_control_variable <- input_list$case_control_variable
+   covariates <- input_list$covariates
+ 
++  # The two refusals of the log fold change that depend on the input alone,
++  # made before the fit and not after it.
++  .check_log2fc_gene_count(ncol(mat))
++  tested_vec <- c(as.character(case_individuals),
++                  as.character(control_individuals))
++  design_list <- .donor_design(
++    covariates = covariates,
++    individual_vec = input_list$individual_vec,
++    donor_vec = tested_vec,
++    arm_vec = rep(c(1, 0), times = c(length(case_individuals),
++                                     length(control_individuals))),
++    case_control_variable = case_control_variable,
++    bool_warn = FALSE
++  )
++  .check_log2fc_residual_df(num_donors = length(tested_vec),
++                            num_columns = ncol(design_list$design_mat))
++
+   if(verbose > 0) print("Initialization")
+   eSVD_obj <- initialize_esvd(dat = mat,
+                               covariates = covariates,
+@@ -412,6 +429,10 @@
+     eSVD_obj <- compute_pvalue(input_obj = eSVD_obj,
+                                min_cells_per_individual = min_cells_per_individual)
+   }
++
++  if(verbose > 0) print("Computing the log fold change")
++  eSVD_obj <- compute_log_fold_change(input_obj = eSVD_obj,
++                                      verbose = verbose - 1)
+ 
+   if(verbose > 0) print("Finalizing")
+   if(bool_diet){
+--- a/R/eSVD_helper.R	2026-12-04 21:22:10
++++ b/R/eSVD_helper.R	2026-12-05 16:33:41
+@@ -384,6 +384,8 @@
+   eSVD_obj$teststat_vec <- pad_vector(eSVD_obj$teststat_vec, fill = NA_real_)
+   eSVD_obj$case_mean <- pad_vector(eSVD_obj$case_mean, fill = NA_real_)
+   eSVD_obj$control_mean <- pad_vector(eSVD_obj$control_mean, fill = NA_real_)
++  eSVD_obj$log2fc_vec <- pad_vector(eSVD_obj$log2fc_vec, fill = NA_real_)
++  eSVD_obj$log2fc_se_vec <- pad_vector(eSVD_obj$log2fc_se_vec, fill = NA_real_)
+ 
+   pvalue_list <- eSVD_obj$pvalue_list
+   pvalue_list$df_vec <- pad_vector(pvalue_list$df_vec, fill = NA_real_)
+--- a/R/initialization.R	2026-12-04 21:20:50
++++ b/R/initialization.R	2026-12-05 16:33:41
+@@ -102,6 +102,12 @@
+   } else if(anyNA(dat@x)){
+     dat@x[is.na(dat@x)] <- 0
+     dat <- Matrix::drop0(dat)
++  }
++
++  num_negative <- if(is.matrix(dat)) sum(dat < 0) else sum(dat@x < 0)
++  if(num_negative > 0){
++    stop("`dat` has ", num_negative, " negative entries; counts must be ",
++         "non-negative")
+   }
+ 
+   # An all-zero gene makes glmnet warn and return the wrong lambda's fit,
+--- a/R/recompute_pvalue.R	2026-12-04 21:22:10
++++ b/R/recompute_pvalue.R	2026-12-05 16:33:41
+@@ -385,7 +385,8 @@
+     vec[gene_vec]
+   }
+ 
+-  for(element_name in c("teststat_vec", "case_mean", "control_mean")){
++  for(element_name in c("teststat_vec", "case_mean", "control_mean",
++                        "log2fc_vec", "log2fc_se_vec")){
+     eSVD_obj[[element_name]] <- subset_vector(eSVD_obj[[element_name]])
+   }
+ 
+--- a/R/report_results.R	2026-12-04 21:22:10
++++ b/R/report_results.R	2026-12-05 16:33:41
+@@ -59,8 +59,13 @@
+     # the layout of the data frame does not change when they are filled
+     # again. An object saved by 1.2.0 may still carry `log2fc_vec` and
+     # `log2fc_se_vec`; they are deliberately not read.
+-    logFC <- rep(NA_real_, length(genes))
+-    logFC_se <- rep(NA_real_, length(genes))
++    fill_by_name <- function(vec){
++      if(is.null(vec)) return(rep(NA_real_, length(genes)))
++      stopifnot(!is.null(names(vec)), setequal(names(vec), genes))
++      vec[genes]
++    }
++    logFC <- fill_by_name(input_obj[["log2fc_vec"]])
++    logFC_se <- fill_by_name(input_obj[["log2fc_se_vec"]])
+ 
+     nuisance_status <- .get_nuisance_status(input_obj = input_obj,
+                                             genes = genes)
