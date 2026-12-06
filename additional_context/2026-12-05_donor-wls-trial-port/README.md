@@ -14,4 +14,10 @@ by the package.
   `export(compute_log_fold_change)` and
   `S3method(compute_log_fold_change,eSVD)`.
 
+Updated when the red set was closed (same day): the file gained the two
+guards of finding F8 (a recorded donor with no cell, in
+`.check_recorded_arms()`; too few distinct gene levels, in
+`.check_log2fc_gene_levels()` called by `.moderate_variance()`). With them
+the whole suite passes against the trial port, 382 of 382.
+
 Results are in `additional_context/red-set_2026-12-05_donor-wls.md`.

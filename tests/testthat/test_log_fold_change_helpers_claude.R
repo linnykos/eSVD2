@@ -509,8 +509,8 @@ test_that("G4a: a near copy of the arm is dropped, named, and the fit is the one
 
   expect_identical(res$design_dropped, "Arm_copy")
   expect_identical(res$design_kept, "Age")
-  expect_equal(res$log2fc_vec, reference$log2fc_vec, tolerance = 1e-8)
-  expect_equal(res$log2fc_se_vec, reference$log2fc_se_vec, tolerance = 1e-8)
+  # Finding F1: 1e-8 upstream of the variance trend, 1e-4 downstream.
+  .expect_same_lfc_result(res, reference)
 })
 
 ## G4, the tolerance itself (decision Q5): 1e-2 on the centred column, and
@@ -684,10 +684,11 @@ test_that("G4e: rescaling or shifting a covariate changes nothing", {
     expect_identical(res$design_kept, reference$design_kept, info = variant)
     expect_identical(res$design_dropped, reference$design_dropped,
                      info = variant)
-    expect_equal(res$log2fc_vec, reference$log2fc_vec, tolerance = 1e-6,
-                 info = variant)
-    expect_equal(res$log2fc_se_vec, reference$log2fc_se_vec,
-                 tolerance = 1e-6, info = variant)
+    # Finding F1: 1e-4 downstream of the variance trend. Upstream the
+    # tolerance is 1e-6 and not 1e-8, because a covariate of order 1e6
+    # costs that many digits in the fitted library.
+    .expect_same_lfc_result(res, reference, label = variant,
+                            upstream_tolerance = 1e-6)
   }
 })
 
@@ -1128,8 +1129,10 @@ test_that("M2c: the moderated variance is continuous where the excess changes si
 ## limma's `squeezeVar()`: the prior degrees of freedom agree to 5%, and so
 ## do the moderated variances on average and for 95% of the genes one by
 ## one. Not for every gene: the port's trend is a spline that is nearly but
-## not exactly flat here, and at its ends a gene differs by up to 10%. With
-## a trend the two differ by design and are not compared.
+## not exactly flat here, and at its ends a gene differs by up to 10.5%.
+## Every gene is therefore held to 15% (finding F6, option (c)), which
+## catches a fault that wrecks a few genes and leaves the average alone.
+## With a trend the two differ by design and are not compared.
 test_that("M3: with a flat trend the moderation agrees with limma::squeezeVar()", {
   .skip_without_port()
   skip_if_not_installed("limma")
@@ -1150,7 +1153,9 @@ test_that("M3: with a flat trend the moderation agrees with limma::squeezeVar()"
 
   expect_equal(res$prior_df, limma_res$df.prior, tolerance = 0.05)
   expect_equal(res$var_vec, limma_res$var.post, tolerance = 0.05)
-  expect_true(mean(abs(res$var_vec / limma_res$var.post - 1) < 0.05) > 0.95)
+  relative_vec <- abs(res$var_vec / limma_res$var.post - 1)
+  expect_true(mean(relative_vec < 0.05) > 0.95)
+  expect_true(max(relative_vec) < 0.15)
 })
 
 ## M4. The branch `excess <= 0`: no spread beyond sampling noise, so every
@@ -1305,6 +1310,63 @@ test_that("M8: tied gene levels give one value per gene, in order", {
                                  covariate_vec = covariate_vec[permute_idx])
   expect_equal(permuted$var_vec[names(var_vec)], res$var_vec,
                tolerance = 1e-8)
+})
+
+## M9 (finding F8 of the red set). The variance trend is a smoothing spline
+## of the log variances on the gene levels, and `stats::smooth.spline()`
+## stops on its own, with a message about `x` or `tol` that names nothing
+## of ours, in two cases: fewer than four distinct levels, and levels whose
+## interquartile range is zero. The moderation stops first, with a message
+## that says "distinct" and gives the number of levels found.
+##
+## The spline does not count levels to the last bit: it treats two levels
+## closer than 1e-6 of their interquartile range as tied. A guard written
+## with `unique()` alone lets three levels and a fourth 1e-12 away through
+## to the spline's own error, so that case is tested. So is a gene of zero
+## variance, which is kept (M6) but does not enter the trend: its level
+## does not count.
+test_that("M9: too few distinct gene levels for the trend is an error giving the count", {
+  .skip_without_port()
+  set.seed(10)
+  num_genes <- 12
+  df <- 6
+  var_vec <- stats::rchisq(num_genes, df = df) / df
+  names(var_vec) <- paste0("g", seq_len(num_genes))
+  three_vec <- rep(c(-1, 0, 1), times = 4)
+  near_vec <- three_vec
+  near_vec[12] <- 1 + 1e-12
+  four_vec <- rep(c(-1, 0, 1, 2), times = 3)
+
+  expect_error(.moderate_variance(var_vec = var_vec, df = df,
+                                  covariate_vec = three_vec),
+               regexp = "distinct")
+  expect_error(.moderate_variance(var_vec = var_vec, df = df,
+                                  covariate_vec = three_vec),
+               regexp = "\\b3\\b")
+  expect_error(.moderate_variance(var_vec = var_vec, df = df,
+                                  covariate_vec = near_vec),
+               regexp = "distinct")
+
+  # Four levels, of which one is carried only by genes of zero variance.
+  zero_var_vec <- var_vec
+  zero_var_vec[four_vec == 2] <- 0
+  expect_error(.moderate_variance(var_vec = zero_var_vec, df = df,
+                                  covariate_vec = four_vec),
+               regexp = "distinct")
+
+  # Four distinct levels, but 13 of 16 genes share one: the interquartile
+  # range of the levels is zero.
+  set.seed(11)
+  wide_var_vec <- stats::rchisq(16, df = df) / df
+  expect_error(.moderate_variance(var_vec = wide_var_vec, df = df,
+                                  covariate_vec = c(rep(0, 13), 1, 2, 3)),
+               regexp = "distinct")
+
+  # Four levels are enough.
+  res <- .moderate_variance(var_vec = var_vec, df = df,
+                            covariate_vec = four_vec)
+  expect_length(res$var_vec, num_genes)
+  expect_true(all(is.finite(res$var_vec)))
 })
 
 # ---- section 7: centring ----------------------------------------------------

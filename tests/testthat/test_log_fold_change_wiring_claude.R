@@ -676,6 +676,51 @@ test_that("G6d: a cell of a donor in neither recorded arm is not checked and not
                                 reference_obj$log2fc_vec, tolerance = 1e-3)))
 })
 
+## G6f (finding F8 of the red set). A tested donor that has no cell is an
+## error naming the donor. Inside `eSVD()` it cannot occur, because the
+## arms are computed from the cells; it occurs when cells are removed from
+## a finished object, so that the arms the test step recorded name a donor
+## that is gone. Without a guard the donor's sums are an empty sum: a count
+## of 0 over a library of 0. The worker is given the same guard, since it
+## can be handed arms that its cells do not carry.
+test_that("G6f: a recorded donor with no cell left is an error naming the donor", {
+  .skip_without_port()
+  esvd_obj <- .small_esvd_obj()
+  keep_idx <- which(esvd_obj$individual != "indiv_1")
+  removed_obj <- esvd_obj
+  removed_obj$dat <- esvd_obj$dat[keep_idx, , drop = FALSE]
+  removed_obj$covariates <- esvd_obj$covariates[keep_idx, , drop = FALSE]
+  removed_obj$individual <- esvd_obj$individual[keep_idx]
+  removed_obj$case_control <- esvd_obj$case_control[keep_idx]
+  expect_true("indiv_1" %in% c(
+    as.character(removed_obj$param$test_case_individuals),
+    as.character(removed_obj$param$test_control_individuals)
+  ))
+
+  expect_error(compute_log_fold_change(removed_obj), regexp = "indiv_1")
+  expect_error(compute_log_fold_change(removed_obj), regexp = "no cell")
+
+  # The same with the unused level dropped from the factor.
+  removed_obj$individual <- droplevels(removed_obj$individual)
+  expect_error(compute_log_fold_change(removed_obj), regexp = "indiv_1")
+})
+
+test_that("G6f: the worker refuses an arm that names a donor without cells", {
+  .skip_without_port()
+  cohort <- .lfc_cohort(num_donors = 12, num_cells = 20, num_genes = 60)
+
+  expect_error(
+    .lfc_run(cohort,
+             control_individuals = c(cohort$control_individuals, "d99")),
+    regexp = "d99"
+  )
+  expect_error(
+    .lfc_run(cohort,
+             control_individuals = c(cohort$control_individuals, "d99")),
+    regexp = "no cell"
+  )
+})
+
 # ---- I8, I9: how the object codes its cohort --------------------------------
 
 ## I8. The sign follows `case_control_levels`, control then case, as

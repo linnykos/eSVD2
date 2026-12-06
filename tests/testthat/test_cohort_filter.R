@@ -325,6 +325,12 @@ test_that("T-COH-11: eSVD() errors on 1-cell donors and on all-zero genes", {
 test_that("T-COH-11b: eSVD() does not error merely for being underpowered", {
   # A legitimately small run -- 15 cells, 4 donors -- must stay possible through
   # `eSVD()` directly. Those minima are the helper's policy, not the model's.
+  #
+  # One donor-level covariate (`Sex`) and not two: the donor-level design of
+  # the log fold change is then intercept, arm and `Sex`, which leaves 1
+  # residual degree of freedom among 4 donors. With `Age` as well it leaves
+  # none, and `eSVD()` refuses that cohort before the fit; that refusal is a
+  # correctness condition, not a matter of power.
   dat_list <- .build_tiny_data(num_cells_per_individual = 6,
                                num_genes = 12,
                                num_individuals = 4,
@@ -339,7 +345,7 @@ test_that("T-COH-11b: eSVD() does not error merely for being underpowered", {
                           case_control_var = "CC",
                           categorical_vars = "Sex",
                           id_var = "Individual",
-                          numerical_vars = "Age",
+                          numerical_vars = NULL,
                           seurat_obj = seurat_obj,
                           k = 2))
   )

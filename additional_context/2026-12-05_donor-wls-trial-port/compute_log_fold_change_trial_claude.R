@@ -101,6 +101,17 @@ compute_log_fold_change.eSVD <- function(input_obj,
          "); rerun `compute_test_statistic()`")
   }
   individual_chr <- as.character(individual_vec)
+  # Finding F8 of the red set: cells removed after the test step leave a
+  # recorded individual with no cell.
+  missing_vec <- setdiff(c(case_individuals, control_individuals),
+                         individual_chr)
+  if(length(missing_vec) > 0){
+    stop(length(missing_vec), " individual(s) recorded by the test step ",
+         "have no cell left in `input_obj` (",
+         paste0(utils::head(missing_vec, 5), collapse = ", "),
+         if(length(missing_vec) > 5) ", ..." else "",
+         "); the record is stale, rerun `compute_test_statistic()`")
+  }
   recorded_vec <- rep(NA_real_, length(individual_chr))
   recorded_vec[individual_chr %in% case_individuals] <- 1
   recorded_vec[individual_chr %in% control_individuals] <- 0
@@ -497,6 +508,7 @@ compute_log_fold_change.eSVD <- function(input_obj,
   good_idx <- which(!bool_bad)
   idx <- good_idx[var_vec[good_idx] > 0]
   log_vec <- log(var_vec[idx])
+  .check_log2fc_gene_levels(covariate_vec[idx])
   spline_fit <- stats::smooth.spline(x = covariate_vec[idx], y = log_vec)
   trend_vec <- stats::predict(spline_fit, x = covariate_vec[good_idx])$y
   trend_idx_vec <- stats::predict(spline_fit, x = covariate_vec[idx])$y
@@ -512,6 +524,30 @@ compute_log_fold_change.eSVD <- function(input_obj,
     (prior_df + df)
 
   list(prior_df = prior_df, var_vec = out_vec)
+}
+
+# Finding F8 of the red set. `stats::smooth.spline()` stops on its own when
+# it finds fewer than four distinct `x`, or when the interquartile range of
+# `x` is zero. It counts as tied two values closer than 1e-6 of that range
+# (`xx <- round((x - mean(x)) / tol)` in its source), so the levels are
+# counted the same way here and not with `unique()` alone.
+.check_log2fc_gene_levels <- function(level_vec){
+  tol <- 1e-6 * stats::IQR(level_vec)
+  if(tol > 0){
+    num_levels <- length(unique(round((level_vec - mean(level_vec)) / tol)))
+  } else {
+    num_levels <- length(unique(level_vec))
+  }
+  if(tol <= 0 || num_levels < 4){
+    stop("the trend of the residual variance cannot be fitted: the gene ",
+         "levels (mean fitted log expression) of the ", length(level_vec),
+         " genes with a positive variance take ", num_levels,
+         " distinct value(s)",
+         if(tol <= 0) " and their interquartile range is zero" else "",
+         "; at least 4 distinct levels and a positive interquartile range ",
+         "are needed")
+  }
+  invisible(TRUE)
 }
 
 .center_log_fold_change <- function(lfc_vec, se_vec){

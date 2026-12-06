@@ -326,13 +326,26 @@
   })
 }
 
+# `eSVD()` also reports a log fold change, which is centred on the empirical
+# null only from 50 analysed genes on; below that it is reported uncentred
+# with a warning. F-TINY has 20 genes, so every run on it warns. The warning
+# is muffled here by its message, and no other warning is; the tests that
+# assert it are C3a to C3c of the log fold change.
+.muffle_uncentred_fold_change <- function(expr){
+  withCallingHandlers(expr, warning = function(cnd){
+    if(grepl("uncentred|uncentered", conditionMessage(cnd))){
+      invokeRestart("muffleWarning")
+    }
+  })
+}
+
 # Thin wrapper so the section 2.16 and 2.17 tests read as one call. It routes
 # through `eSVD_helper()`, which under question Q-COH-7 is where all the
 # filtering, gene-status labelling and reinsertion live.
 .helper_run <- function(dat, k = 2, ...){
   seurat_obj <- .tiny_seurat(dat = dat)
 
-  .muffle_locfdr_fallback(
+  .muffle_uncentred_fold_change(.muffle_locfdr_fallback(
     eSVD_helper(batch_var_prefix = NULL,
                 case_control_levels = c("0", "1"),
                 case_control_var = "CC",
@@ -342,7 +355,7 @@
                 seurat_obj = seurat_obj,
                 k = k,
                 ...)
-  )
+  ))
 }
 
 # The same, through `eSVD()` directly, for the tests that must distinguish the
@@ -350,7 +363,7 @@
 .esvd_run <- function(dat, k = 2, ...){
   seurat_obj <- .tiny_seurat(dat = dat)
 
-  .muffle_locfdr_fallback(
+  .muffle_uncentred_fold_change(.muffle_locfdr_fallback(
     eSVD(batch_var_prefix = NULL,
          case_control_levels = c("0", "1"),
          case_control_var = "CC",
@@ -360,7 +373,7 @@
          seurat_obj = seurat_obj,
          k = k,
          ...)
-  )
+  ))
 }
 
 # The eight column sets, written out by hand, that the rule "the library is

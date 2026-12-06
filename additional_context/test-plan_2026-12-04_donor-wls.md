@@ -1022,6 +1022,12 @@ dependent columns removed and the kept names recorded.
   port runs (X6). The pass-1 version of this bullet, "the flip leaves
   the pair identical", is withdrawn.
   **Oracle:** `expect_error(regexp = )` for a to c; `[invariant]` for d.
+  - **G6f.** (Added 2026-12-05, finding F8 of the red set.) A recorded
+    donor with no cell left in the object is an error of the method
+    naming the donor, raised beside the check of the recorded arms; the
+    worker refuses an arm naming a donor without cells. It cannot occur
+    inside `eSVD()`, where the arms are computed from the cells.
+    **Oracle:** `expect_error(regexp = )`.
 - **G7.** The row order of `D` matches the row order of the donor summaries
   when donors are named so that sort order differs from appearance order
   (`d10` before `d2`).
@@ -1291,6 +1297,11 @@ on `n - q` degrees of freedom.
     and for $d_0$; no comparison with `limma` when there is a trend.
     Cost: the trended case has no external oracle, only W1 and R1 (the
     rule file) and the invariants M5, M7, M8.
+  - After finding F6 of the red set (Kevin, 2026-12-05, option (c)):
+    "5%" is on average and for at least 95% of the genes one by one, and
+    every gene is within 15%. The port has no switch that forces the
+    spline flat, so on trendless data the fitted curve wanders at its
+    ends and the largest single difference is 10.5%.
 - **M4.** The branch `excess <= 0` (no spread beyond sampling noise): every
   gene gets the trend, the result does not depend on the gene's own
   variance. Built by handing in variances that are all equal.
@@ -1338,6 +1349,15 @@ on `n - q` degrees of freedom.
   weights; the output has one value per gene, in gene order.
   **Oracle:** `[invariant]` length and names; two identical genes get
   identical output.
+- **M9.** (Added 2026-12-05, finding F8 of the red set.) Too few distinct
+  gene levels for the trend is an error of `.moderate_variance()` that
+  says so and gives the count, raised ahead of `stats::smooth.spline()`.
+  Levels are counted as the spline counts them (two closer than 1e-6 of
+  the interquartile range are one) and over the genes that enter the
+  trend; an interquartile range of zero is the same error. Four levels
+  return. The guard cannot sit at the top of `eSVD()`: a gene's level
+  divides by the fitted library.
+  **Oracle:** `expect_error(regexp = )`.
 
 ## §7 — Centring
 
@@ -1686,8 +1706,14 @@ changed; below a stated gene count there is no centring.
   `param$test_case_individuals` and `test_control_individuals` (the part of
   the deleted T-LFC-19 that was not about the fold change), and the port
   called afterwards uses the new cohort.
-  **Oracle:** `[invariant]`; the fold change equals that of an object built
-  on the changed cohort from the start. After Q2: a second call of the
+  **Oracle:** `[invariant]`; the fold change equals that of the worker
+  `.compute_log_fold_change()` called on the edited object's own counts,
+  covariates and fitted coefficients with the new arms. (Corrected
+  2026-12-05, finding F4 of the red set, confirmed by Kevin: the first
+  version said "an object built on the changed cohort from the start",
+  which is a refit; the case-control column is a covariate of the fit, so
+  a refit gives another fitted library and a correct port would fail.)
+  After Q2: a second call of the
   port overwrites its four `param` entries (a rerun that drops a
   different covariate leaves no stale name in `log2fc_design_dropped`).
 - **X7.** The stepwise pipeline of the vignette (`initialize_esvd()` to
@@ -2030,7 +2056,18 @@ One row per entry of `references/pitfalls.md`, in file order (99 bullets and
   of which four need an answer, is
   `additional_context/red-set_2026-12-05_donor-wls.md`. Nothing in `R/` was
   changed.
-- Phase 4 has not started.
+- **Phase 3 closed, 2026-12-05.** Kevin answered every finding (F1 to
+  F8) over two passes; the edits they call for are made. 104 tests in
+  the four `_claude` files (M9, G6f twice and R10 added; R10 pins the
+  worker's assembly of the SE from its helpers). Two existing files were
+  edited on his answers: `test_cohort_filter.R` (T-COH-11b keeps `Sex`,
+  loses `Age`) and `helper-fixtures.R` (the "uncentred" warning is
+  muffled in `.esvd_run()` and `.helper_run()`). Working tree: 382
+  tests, 278 existing pass, D1a fails as intended, 102 skip, 1 passes.
+  Trial port in a scratch copy: 382 of 382 pass, 0 skipped, 1 warning
+  (T-ESVD-12 calls `eSVD()` directly on 20 genes).
+- Phase 4 has not started. It is built to the `_claude` tests without
+  editing them, in a fresh session.
 
 ## Suggested sequencing
 

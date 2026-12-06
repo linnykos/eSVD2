@@ -1159,3 +1159,14 @@ would write first.
 - Decision (Claude, for Kevin to change): T-COH-11b loses a covariate and keeps its 4 donors, since its comment names 4 donors; proposed test IDs G6f and M9 for F8; recommended (c) on F6, the average criterion plus a 15% bound on every gene.
 - Open: F4 (confirm X6's oracle), F6 (which reading of 5%), F8 (placement of the two guards).
 - No file under `tests/` or `R/` changed: the test edits the answers call for are tabulated in the report and wait for the three open answers; plan mode was not entered for a documentation-only turn; nothing committed.
+
+### [2026-12-05] (Session 46 — red set of the `donor_wls` port closed)
+- Decision (Kevin): F4 yes (X6's oracle is the worker on the object's own matrices with the new arms, not a refit); F5 understood, nothing to change; F6 option (c), M3 keeps 5% on average and for 95% of genes and adds 15% on every gene; F8, asked once more, the proposed placement is accepted (donor guard in the method and the worker, gene-level guard in `.moderate_variance()`, no proxy on the counts).
+- Made every owed test edit (F1, F2, F3, F6, G6f, M9) and reran: working tree 382 tests with D1a the only failure and 102 skips; trial port in a scratch copy 382 of 382, 0 skipped.
+- Finding: `stats::smooth.spline()` stops on tied gene levels in three ways, not one: fewer than four distinct levels, two levels closer than 1e-6 of the interquartile range counted as one, and an interquartile range of zero ("'tol' must be strictly positive"); a guard written with `unique()` misses the last two, so M9 tests all three (Claude's extension of F8, for Kevin to strike).
+- Finding: a fault in how the worker assembles the SE from its helpers (SE times 1.001) was caught only by R1 and R2, which skip under `R CMD check`; test R10 added for the assembly (Claude's addition, decides nothing).
+- Rationale: under F1 the seven port-against-port tests also compare the uncentred fold change at 1e-8, which keeps their teeth after the SE went to 1e-4; R1 and R2 cannot, since the rule file returns only the centred pair.
+- Decision (Claude, for Kevin to change): T-COH-11b keeps `Sex` and drops `Age`; the "uncentred" muffler is a new helper in `helper-fixtures.R` and not a call into the `_claude` helper file.
+- Open: existing T-ESVD-12 calls `eSVD()` directly on 20 genes and will warn "uncentred" once the port is wired; left for Phase 4.
+- G6f cannot tell the method's donor guard from the worker's (either one stops with the donor's name); only removing both fails it.
+- Plan mode was not entered (the edits were the report's approved table); `/code-review` and `R CMD check` were not run, since no package code changed; nothing committed.

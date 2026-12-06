@@ -2,10 +2,10 @@
 
 Phase 3 of the unit-testing workflow on
 `additional_context/test-plan_2026-12-04_donor-wls.md`. The tests of every
-ID of the plan are written; nothing in `R/`, `DESCRIPTION`, `NAMESPACE` or
-any existing test file was changed. This file is the deliverable of the
-phase: what was written, what fails and why, and what the tests found that
-needs an answer before Phase 4.
+ID of the plan are written; nothing in `R/`, `DESCRIPTION` or `NAMESPACE`
+was changed. This file is the deliverable of the phase: what was written,
+what fails and why, and what the tests found, each finding with Kevin's
+answer. **The phase is closed (review pass 2 below); no finding is open.**
 
 R 4.5.1, testthat 3.3.2, `NOT_CRAN=true`, `devtools::test()` from the clone.
 
@@ -15,23 +15,36 @@ and are folded into § Findings below, each quoted verbatim as
 `[[kevin: ...]]` beside a `✅ RESOLVED` line. F1, F2, F3 and F7 take the
 recommendation. F8 asks for two guards and their tests; neither can
 sit at the top of `eSVD()`, where the answer puts them, for reasons said
-there, and that placement waits for a yes. F4, F5 and F6
-asked for an explanation: those three bullets are rewritten in full and
-**F4 and F6 still wait for a yes or no**. Nothing in `tests/` or `R/` was
-changed in this pass; the edits the answers call for are listed in
-§ Edits owed to the tests.
+there, and that placement waited for a yes. F4, F5 and F6
+asked for an explanation: those three bullets were rewritten in full, and
+F4 and F6 waited for a yes or no. Nothing in `tests/` or `R/` was
+changed in that pass.
+
+**Review pass 2, 2026-12-05: the phase is closed.** Kevin answered F4
+(yes), F5 (understood, nothing to change) and F6 (option (c)) in
+conversation, and accepted the placement of F8's two guards when asked.
+Each answer is quoted beside its bullet below. No finding is open. Every
+edit of § Edits owed to the tests is made, and the suite was rerun on the
+working tree and against the trial port (numbers below are of that rerun).
+Two existing test files were edited, both on Kevin's answers:
+`test_cohort_filter.R` (F2) and `helper-fixtures.R` (F3). Nothing in `R/`,
+`DESCRIPTION` or `NAMESPACE` changed. Three things were added beyond the
+table of owed edits and are Kevin's to strike: M9 also covers the two other
+ways the spline stops on tied levels (F8), test R10 (§ Teeth), and the
+trial port kept in `additional_context/` gained F8's two guards.
 
 ## What was written
 
 | File (all new, all `_claude`) | Tests | Covers |
 |---|---|---|
 | `tests/testthat/helper-log-fold-change_claude.R` | (fixtures) | the cohort generator, the rule-file loader, F-WIDE (60 genes, 8 individuals) |
-| `tests/testthat/test_log_fold_change_helpers_claude.R` | 49 | §2 to §7: L2 to L7, S1 to S7, P9, P10, G1 to G5, G7, W1 to W8, P7, M1 to M8, C1 to C4, P11 |
-| `tests/testthat/test_compute_log_fold_change_claude.R` | 28 | §0, §7, §8, §10 on the worker: P1 to P3, P5 to P8, G6c, C2, C3, C5, C6, R1 to R3, R5 to R9, I1 to I7 |
-| `tests/testthat/test_log_fold_change_wiring_claude.R` | 22 | §9 and the object: X1 to X12, L1, C2, C3a, G6a to G6e, I8, I9 |
+| `tests/testthat/test_log_fold_change_helpers_claude.R` | 50 | §2 to §7: L2 to L7, S1 to S7, P9, P10, G1 to G5, G7, W1 to W8, P7, M1 to M9, C1 to C4, P11 |
+| `tests/testthat/test_compute_log_fold_change_claude.R` | 29 | §0, §7, §8, §10 on the worker: P1 to P3, P5 to P8, G6c, C2, C3, C5, C6, R1 to R3, R5 to R10, I1 to I7 |
+| `tests/testthat/test_log_fold_change_wiring_claude.R` | 24 | §9 and the object: X1 to X12, L1, C2, C3a, G6a to G6f, I8, I9 |
 | `tests/testthat/test_initialization_claude.R` | 1 | D1a |
 
-100 tests. Every test of the port begins with `.skip_without_port()`, which
+104 tests: the 100 of pass 1, and M9, G6f (two tests) and R10 added in
+pass 2. Every test of the port begins with `.skip_without_port()`, which
 skips until both `compute_log_fold_change()` and `.compute_log_fold_change()`
 exist, so the function is built to them.
 
@@ -66,14 +79,15 @@ count, "degrees of freedom", "uncentred", "not adjusted", "negative",
 
 ## The red set, on the working tree
 
-Whole suite: 31 files, 378 tests, 0 warnings. 278 existing tests pass as
-before (1672 expectations, the baseline of the plan). Of the 100 new tests:
+Rerun after the edits of pass 2. Whole suite: 31 files, 382 tests, 0
+warnings. The 278 existing tests pass, T-COH-11b with its one covariate
+included. Of the 104 new tests:
 
 | Outcome | Count | Which |
 |---|---|---|
 | fail | 1 | **D1a** |
 | pass as written | 1 | X4, second half (an object without the pair gives `NA` and no warning) |
-| skip, port not written | 98 | everything else |
+| skip, port not written | 102 | everything else |
 
 - **D1a fails for the intended reason.** `initialize_esvd()` with a
   negative count stops today, but inside `glmnet`, with "negative responses
@@ -83,7 +97,7 @@ before (1672 expectations, the baseline of the plan). Of the 100 new tests:
   other 4 only ask for the word "negative" and pass today on `glmnet`'s
   message: they are there for the reader, and the count is what gives the
   test its teeth.
-- **No skip is a pass.** The 98 skips are the port's absence. From a clone
+- **No skip is a pass.** The 102 skips are the port's absence. From a clone
   with `limma` installed (this machine) no other skip is taken.
 
 ## The same tests against a trial port
@@ -95,16 +109,27 @@ run against it. The trial port is kept for Phase 4 as
 diff of the five files it touches). It is unreviewed and is evidence that
 the tests can pass, not the implementation.
 
-Whole suite against it: 378 tests, **375 pass**, 0 skipped.
+Rerun after the edits of pass 2, with F8's two guards added to the trial
+port: whole suite against it, 382 tests, **382 pass**, 0 failed, 0
+skipped, 1 warning.
 
-| Fails under the trial port | Why | Goes to |
+- The warning is in the existing test T-ESVD-12 (`test_validation.R`),
+  which calls `eSVD()` on the 20-gene fixture directly and not through
+  `.esvd_run()`, so F3's muffling does not reach it: the port's "fewer
+  than the 50 needed to centre". It is a warning and not a failure. For
+  Phase 4: wrap that one call in `.muffle_uncentred_fold_change()`, or
+  leave it.
+
+In pass 1, before the edits, 375 of 378 passed:
+
+| Failed under the trial port in pass 1 | Why | Settled by |
 |---|---|---|
 | **I4** (arm swap negates the pair to 1e-8) | the SE differs by up to 1e-5 relative, the shift by 3e-7 | F1 |
 | **R2**, one cell of 16 (6 donors, 2 cases, with age) | SE differs from the rule file's by 1.4e-8 on 17 of 60 genes | F1 |
 | **T-COH-11b** (existing test) | `eSVD()` now refuses its cohort up front | F2 |
 
 and 31 warnings in 19 existing tests, every one the port's "fewer than the
-50 needed to centre" (F3).
+50 needed to centre" (F3); 30 of them are now muffled.
 
 ## Findings that need an answer before Phase 4
 
@@ -175,8 +200,12 @@ and 31 warnings in 19 existing tests, every one the port's "fewer than the
   - ✅ RESOLVED (F3): the two helpers muffle the "uncentred" warning by
     its message and no other warning. Cost: an existing test can no
     longer notice this warning; C3a, C3b and C3c are the tests that do.
-- **F4. Plan error in X6's oracle, corrected in the test. Awaiting your
-  confirmation.**
+- **F4. Plan error in X6's oracle, corrected in the test.**
+  - `[[kevin, pass 2: Yes, this looks good.]]`
+  - ✅ RESOLVED (F4): X6's reference is the worker on the object's own
+    matrices with the new arms, not a refit. The test stands as written
+    and X6's oracle sentence in the plan is corrected. Cost: no test says
+    how far a post-hoc change of arms is from a refit.
   - `[[kevin: Can you make it clear what the new test does? What am I
     confirming?]]`
   - **What X6 is for.** A user fits the model once and later changes who
@@ -223,6 +252,9 @@ and 31 warnings in 19 existing tests, every one the port's "fewer than the
     written and corrects the sentence in the plan.
 - **F5. The design's covariate columns must be centred and scaled. No
   decision needed.**
+  - `[[kevin, pass 2: I now understand -- everything here looks good.]]`
+  - ✅ RESOLVED (F5): the port's design holds centred, scaled covariate
+    columns; G1 and G4e stand.
   - `[[kevin: To make sure I understand, can you explain what the new
     tests for this are doing?]]`
   - **The object in question.** The donor-level design `D` has one row
@@ -273,8 +305,15 @@ and 31 warnings in 19 existing tests, every one the port's "fewer than the
     raw values. That would need another way to solve the regression (a QR
     decomposition), since G4e fails with raw columns and the normal
     equations.
-- **F6. M3 holds on average, not gene by gene. Awaiting your
-  confirmation.**
+- **F6. M3 holds on average, not gene by gene.**
+  - `[[kevin, pass 2: Let's go with your reommendation: "Recommend (c): it
+    costs one line and catches a fault that wrecks a few genes while
+    leaving the average alone."]]`
+  - ✅ RESOLVED (F6): option (c). M3 keeps its three assertions and gains
+    a fourth: every gene's moderated variance is within 15% of
+    `limma`'s. `[verified]` a trial port that multiplies the moderated
+    variance of 5 of the 2,000 genes by 1.3 passes the first three and
+    fails the fourth.
   - `[[kevin: I didn't understand this. Can you explain what the new test
     is doing in a self-contained manner?]]`
   - **The step under test.** After the weighted regression every gene
@@ -376,6 +415,30 @@ and 31 warnings in 19 existing tests, every one the port's "fewer than the
       candidate is a proxy on the counts (fewer than four distinct count
       columns among the non-zero genes), which is neither necessary nor
       sufficient for the real condition. Recommend against.
+  - `[[kevin, pass 2, asked whether he accepts this placement with tests
+    G6f and M9: "Accept placement (Recommended)"]]`
+  - ✅ RESOLVED (F8): the donor guard sits in the method beside the
+    check of the recorded arms and in the worker; the gene-level guard
+    sits in `.moderate_variance()` ahead of the spline; no proxy on the
+    counts. G6f and M9 are written.
+  - **What M9 covers beyond the proposal, yours to strike.** `[verified]`
+    `stats::smooth.spline()` stops on tied levels in three ways, not
+    one, and each gave a message naming nothing of ours:
+    1. fewer than four distinct levels ("need at least four unique 'x'
+       values");
+    2. four levels distinct to the last bit of which two are closer than
+       1e-6 of the levels' interquartile range, which the spline counts
+       as one (same message). A guard written with `unique()` passes
+       this cohort on to the spline's own error;
+    3. four or more distinct levels with an interquartile range of zero,
+       as when 13 of 16 genes share one level ("'tol' must be strictly
+       positive and finite").
+    M9 asserts the port's own error (the word "distinct"; the count 3 in
+    case 1) in all three, in a fourth case where one of four levels is
+    carried only by genes of zero variance (kept by M6, not in the
+    trend), and that four levels proper return. All three were stops
+    before; only the message changes, so I took this as inside your
+    answer. None is reachable with real counts.
 - **F9. For Phase 4, not decisions.** `limma` must go in `Suggests:` (A11)
   before `R CMD check` sees `limma::` in two tests. R1, R2 and W1 read the
   rule file through `test_path("..", "..", ...)` and skip under
@@ -384,21 +447,21 @@ and 31 warnings in 19 existing tests, every one the port's "fewer than the
   argument that changes the two library booleans (X5 asserts it), so the
   cost noted under X5 does not arise.
 
-## Edits owed to the tests
+## Edits made to the tests (pass 2)
 
-Called for by review pass 1 and **not yet made**; they are made together
-once F4, F6 and the placement of F8 are answered, and the whole suite is
-then rerun on the working tree and against the trial port.
+All made on 2026-12-05, after F4, F6 and the placement of F8 were
+answered.
 
 | From | Edit | File |
 |---|---|---|
-| F1 | SE, shift and centred fold change at 1e-4 relative in I1, I2, I4, R1, R2, R9, P3, G4a, G4e; everything upstream unchanged | the three new test files |
-| F2 | T-COH-11b's cohort loses one covariate | `test_cohort_filter.R` (existing) |
-| F3 | `.esvd_run()` and `.helper_run()` muffle the "uncentred" warning | `helper-fixtures.R` (existing) |
-| F4 | none to the test if confirmed; X6's oracle sentence corrected in the plan | the plan |
-| F6 | none if (a); one expectation added if (c) | `test_log_fold_change_helpers_claude.R` |
+| F1 | SE, shift and centred fold change at 1e-4 relative in I1, I2, I4, R1, R2, R9, P3, G4a, G4e. Where both sides are the worker (seven of the nine) the uncentred fold change is now also compared, at 1e-8 (1e-6 in G4e, as before), through the new helper `.expect_same_lfc_result()`; R1 and R2 compare with the rule file, which returns only the centred fold change and the SE, so both are at 1e-4 there and the regression stage is held to the rule file by W1 | the helper and the two test files |
+| F2 | T-COH-11b's cohort keeps `Sex` and loses `Age` (`numerical_vars = NULL`), with a comment saying why | `test_cohort_filter.R` (existing) |
+| F3 | new `.muffle_uncentred_fold_change()`; `.esvd_run()` and `.helper_run()` call it around the `locfdr` muffler | `helper-fixtures.R` (existing) |
+| F4 | none to the test; X6's oracle sentence corrected in the plan | the plan |
+| F6 | one expectation added to M3: every gene within 15% | `test_log_fold_change_helpers_claude.R` |
 | F7 | none to the tests; a roxygen sentence in Phase 4 | |
-| F8 | new tests G6f and M9; the two guards are Phase 4 (the trial port has the first already) | the wiring and helpers files |
+| F8 | M9 (one test, six expectations on the error, two on the return); G6f (two tests: the method on an object whose cells of `indiv_1` were removed, with and without the unused factor level; the worker handed a donor `d99` that has no cell) | the helpers and wiring files |
+| pass 2 | R10, see § Teeth | `test_compute_log_fold_change_claude.R` |
 
 ## Teeth
 
@@ -455,6 +518,35 @@ added beside it.
 Under `R CMD check` R1, R2 and W1 are skips (Q9). Of the faults above,
 every one is still caught by a test that does not read the rule file.
 
+**Pass 2.** After the edits, ten more faults, one at a time, against the
+three fold-change test files:
+
+| Fault put into the trial port | Caught by |
+|---|---|
+| both donor guards removed | G6f (both tests) |
+| gene-level guard removed | M9 |
+| gene-level guard counting with `unique()` only | M9 |
+| gene-level guard counting the zero-variance genes | M9 |
+| moderated variance of 5 genes multiplied by 1.3 | M3 (the new bound), M5, R9, R1, R2 |
+| SE multiplied by 1.001 | R10, R1, R2 |
+| SE built from the unmoderated variance | R10, I6, L1, R1, R2 |
+| weight matrix filled by row | R3, R9, I4 (both), W1, R1, R2 |
+| donor-level decided by exact comparison | P3, G1/G2, G4a and 11 others |
+| donors sorted after the arms were assigned | I2, I3, I4, C2, C5, C6, R5, I8, G4a and 3 others |
+
+The last three are faults of pass 1, rerun to check that F1's wider
+tolerance did not cost the nine tests their teeth: it did not, since the
+uncentred fold change is still held to 1e-8.
+
+**R10, added in pass 2.** "SE multiplied by 1.001" was at first caught
+only by R1 and R2, which read the rule file and skip under
+`R CMD check`: nothing else looked at how the worker assembles the SE
+from its helpers. R10 asserts that the worker's SE is
+sqrt(arm variance factor x moderated variance) / log(2) and its uncentred
+fold change the arm coefficient / log(2), computed from `.donor_wls()`
+and `.moderate_variance()` on the same cohort, at 1e-10. It decides
+nothing: the formula is the plan's.
+
 ## What is not verified
 
 - `R CMD check --as-cran` was not run: nothing in the package changed, and
@@ -464,3 +556,7 @@ every one is still caught by a test that does not read the rule file.
   are satisfiable and have teeth; it is not a second opinion on them.
 - No test body was reviewed by anyone else, and `/code-review` was not run
   on the test files.
+- The second sweep ran ten faults, not the 35 of pass 1 again.
+- G6f cannot tell the method's guard from the worker's: with either one
+  in place the method stops with the donor's name. Only removing both
+  fails it.

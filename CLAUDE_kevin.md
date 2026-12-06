@@ -30,28 +30,25 @@ Name the machine specifically enough that another collaborator can tell whether 
 
 ## Project Status (as of 2026-12-05)
 
-**The tests of the port are written and the unit-testing workflow is
-stopped at its Phase 3 gate (session 44, uncommitted).** 100 tests in four
-`_claude` files under `tests/testthat/` (`test_log_fold_change_helpers`,
+**Phase 3 of the unit-testing workflow on the port is closed (session
+46, uncommitted); Phase 4, the port itself, has not started.** Kevin
+answered every finding F1 to F8 of
+`additional_context/red-set_2026-12-05_donor-wls.md` over two passes and
+the test edits they call for are made. 104 tests in four `_claude` files
+under `tests/testthat/` (`test_log_fold_change_helpers`,
 `test_compute_log_fold_change`, `test_log_fold_change_wiring`,
-`test_initialization`) and `helper-log-fold-change_claude.R`. On the
-working tree D1a fails as intended, 98 skip until the port exists
-(`.skip_without_port()`), 1 passes; the 278 existing tests are unchanged.
-Against a trial port written in a scratch copy, 375 of the suite's 378
-tests pass. The report is
-`additional_context/red-set_2026-12-05_donor-wls.md`: it lists the
-interface the tests fix (helper names, arguments, return elements), nine
-findings F1 to F9, and a 35-fault mutation sweep in which every fault is
-caught. The trial port is kept, unreviewed, in
-`additional_context/2026-12-05_donor-wls-trial-port/`. Nothing in `R/`,
-`DESCRIPTION` or any existing test changed. Kevin's answers to the
-findings (`additional_context/2026-12-05_test-plan-donor-wls_decisions_round3.txt`)
-are folded into the report (session 45): F1, F2, F3 and F7 take the
-recommendation; F8 asks for two explicit errors with tests; F4, F5 and F6
-asked for an explanation and are rewritten in full there. Still waiting
-for Kevin on F4, F6 and where F8's guards sit. The test edits the answers
-call for are listed in the report (§ Edits owed to the tests) and are not
-made yet; Phase 4 starts in a fresh session after them.
+`test_initialization`) and `helper-log-fold-change_claude.R`. Two
+existing test files were edited on his answers: `test_cohort_filter.R`
+(T-COH-11b keeps `Sex`, loses `Age`) and `helper-fixtures.R`
+(`.esvd_run()` and `.helper_run()` muffle the "uncentred" warning through
+`.muffle_uncentred_fold_change()`). On the working tree: 382 tests, the
+278 existing pass, D1a fails as intended, 102 skip until the port exists
+(`.skip_without_port()`), 1 passes. Against the trial port in a scratch
+copy: 382 of 382 pass, 0 skipped, 1 warning (T-ESVD-12 calls `eSVD()`
+directly on 20 genes). The trial port is kept, unreviewed, in
+`additional_context/2026-12-05_donor-wls-trial-port/`, now with F8's two
+guards. Nothing in `R/`, `DESCRIPTION` or `NAMESPACE` changed. Kevin is
+to read through the tests before Phase 4.
 
 **The test plan of the port has had two review passes and has no open
 question (session 43).** Kevin's answers
@@ -876,36 +873,32 @@ is labelled as the build machine's (session 28). The CI fix is untested until
 
 ## Open Questions / Next Steps
 
-**From the red set of the port (2026-12-05), to answer before Phase 4:**
-- F4, to confirm: X6's oracle is the worker called on the object's own
-  matrices with the new arms, not a refit (a refit changes the fitted
-  library, so a correct port would fail the plan's oracle).
-- F6, to choose: M3 against `limma::squeezeVar()` (a) 5% on average and
-  for 95% of genes, as written; (b) every gene at about 15%; (c) both.
-  Claude recommends (c). The largest single difference is 10.5%, at the
-  ends of the spline.
-- F8, to confirm the placement: Kevin asked for both guards at the top of
-  `eSVD()`. A tested donor with no cell cannot occur there (the arms are
-  computed from the cells), so that guard goes in the method beside the
-  check of the recorded arms (test G6f); the gene levels need the fitted
-  library, so the "fewer than four distinct levels" guard goes in
-  `.moderate_variance()` and fires after a fit (test M9).
-- F2, Claude's choice for Kevin to change: T-COH-11b loses a covariate
-  and keeps its 4 donors.
-- Then make the test edits of the report's § Edits owed to the tests
-  (F1's 1e-4 on nine tests, T-COH-11b, the two helpers muffling the
-  "uncentred" warning, G6f, M9) and rerun the suite on the working tree
-  and against the trial port.
+**The red set of the port is closed (2026-12-05); what it leaves:**
+- Kevin reads the 104 `_claude` tests. Three things in them go beyond
+  what he approved by ID and are his to strike: M9 also covers the two
+  other ways `stats::smooth.spline()` stops on tied levels (two levels
+  closer than 1e-6 of the interquartile range; an interquartile range of
+  zero); R10 (the worker's SE and uncentred fold change equal their
+  assembly from `.donor_wls()` and `.moderate_variance()`); the choice
+  of `Age` as the covariate T-COH-11b loses.
 - Phase 4 list: `limma` in `Suggests:`; the design's covariate columns
   centred and scaled (F5); a roxygen sentence that W6 stops on exactly
-  zero constants only (F7); the two guards of F8; `R CMD check --as-cran`.
+  zero constants only (F7); the two guards of F8 (the donor guard in the
+  method beside the check of the recorded arms and in the worker; the
+  gene-level guard in `.moderate_variance()`, counting levels as the
+  spline does, over the genes that enter the trend); T-ESVD-12's direct
+  `eSVD()` call warns "uncentred" (wrap it or leave it);
+  `R CMD check --as-cran`.
+- Tolerance rule for any new comparison of two runs of the port (F1):
+  1e-8 on the uncentred fold change and everything upstream of the
+  variance trend, 1e-4 relative on the SE, the shift and the centred
+  fold change; `.expect_same_lfc_result()` does both.
 
 **From the port (session 39):**
 
-00000A. **Answer the findings of
-        `additional_context/red-set_2026-12-05_donor-wls.md`** (listed
-        above); Phase 4, the port itself, then starts in a fresh session
-        and is built to the `_claude` tests without editing them.
+00000A. **Phase 4, the port itself**, in a fresh session, built to the
+        `_claude` tests without editing them (after Kevin has read the
+        tests).
 00000A2. Phase 4 work outside the new file: the non-negative-count
         check in `initialize_esvd()` (D1), `limma` in `Suggests` (A11),
         the documentation wording on posterior p-value against Wald-like

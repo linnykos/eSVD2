@@ -56,6 +56,32 @@
   })
 }
 
+# Two runs of the worker that must agree (finding F1 of the red set).
+# `stats::smooth.spline()` chooses its smoothing parameter by minimizing a
+# criterion numerically, and where that criterion is flat a change of 1e-15
+# in the variances moves the fitted trend by up to 6e-5 relative. Two runs
+# that reach the trend with inputs differing in rounding therefore agree to
+# about 1e-5 downstream of it and to rounding upstream of it. So the
+# uncentred fold change (upstream) is held to `upstream_tolerance`, and the
+# standard error, the shift and the centred fold change (downstream) to
+# `trend_tolerance`. The upstream comparison is what keeps the teeth: a
+# fault in the sums, the design or the regression moves the uncentred fold
+# change.
+.expect_same_lfc_result <- function(res,
+                                    reference,
+                                    label = "",
+                                    trend_tolerance = 1e-4,
+                                    upstream_tolerance = 1e-8){
+  expect_equal(res$log2fc_uncentered_vec, reference$log2fc_uncentered_vec,
+               tolerance = upstream_tolerance,
+               info = paste0(label, " log2fc_uncentered_vec"))
+  for(element_name in c("log2fc_se_vec", "log2fc_vec", "shift")){
+    expect_equal(res[[element_name]], reference[[element_name]],
+                 tolerance = trend_tolerance,
+                 info = paste0(label, " ", element_name))
+  }
+}
+
 # A cohort drawn from the rule's own model.
 #
 # Donor-level quantities are drawn first and cell-level ones after, so two
