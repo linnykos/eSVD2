@@ -105,7 +105,9 @@
 #' \code{compute_log_fold_change}; they are Wald-like and come from a
 #' regression of the individuals' log expression, while the p-value comes
 #' from the posterior, so their ratio is not the statistic behind the
-#' p-value), \code{param}, \code{case_control},
+#' p-value; if \code{compute_log_fold_change} stops, this function warns
+#' with its message and both vectors are \code{NA} for every gene, with no
+#' \code{log2fc_*} entry in \code{param}), \code{param}, \code{case_control},
 #' \code{individual}, \code{latest_Fit} and the fit it names (an
 #' \code{eSVD_Fit} with \code{x_mat}, \code{y_mat}, \code{z_mat},
 #' \code{nuisance_vec} and the other per-gene vectors of
@@ -125,7 +127,7 @@
 #' \donttest{
 #' if(requireNamespace("SeuratObject", quietly = TRUE)){
 #'   set.seed(10)
-#'   sim <- generate_null(cell_per_person = 15, num_genes = 40,
+#'   sim <- generate_null(cell_per_person = 15, num_genes = 60,
 #'                        num_individuals = 8)
 #'   meta_df <- data.frame(sim$covariates[, c("CC", "Sex", "Age")])
 #'   meta_df$Sex <- factor(meta_df$Sex)
@@ -450,8 +452,25 @@ eSVD <- function(batch_var_prefix, # a variable inside categorical_vars. Can be 
   }
 
   if(verbose > 0) print("Computing the log fold change")
-  eSVD_obj <- compute_log_fold_change(input_obj = eSVD_obj,
-                                      verbose = verbose - 1)
+  # The fold change has stops that no check before the fit can make. An
+  # error here would otherwise discard the fit and its p-values, so it is
+  # turned into a warning and the pair is NA. Only this call is guarded:
+  # `compute_log_fold_change()` called directly still stops.
+  eSVD_obj <- tryCatch(
+    compute_log_fold_change(input_obj = eSVD_obj,
+                            verbose = verbose - 1),
+    error = function(e){
+      warning("`compute_log_fold_change()` stopped, so `log2fc_vec` and ",
+              "`log2fc_se_vec` are NA for every gene; the fit and its ",
+              "p-values are returned. Its message: ", conditionMessage(e),
+              call. = FALSE)
+      gene_vec <- rownames(eSVD_obj[[eSVD_obj[["latest_Fit"]]]]$y_mat)
+      na_vec <- stats::setNames(rep(NA_real_, length(gene_vec)), gene_vec)
+      eSVD_obj[["log2fc_vec"]] <- na_vec
+      eSVD_obj[["log2fc_se_vec"]] <- na_vec
+      eSVD_obj
+    }
+  )
 
   if(verbose > 0) print("Finalizing")
   if(bool_diet){

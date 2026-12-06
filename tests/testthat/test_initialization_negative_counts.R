@@ -1,8 +1,7 @@
 context("Test initialize_esvd, negative counts")
 
 # D1a of additional_context/test-plan_2026-12-04_donor-wls.md. Drafted by
-# Claude; not yet reviewed. Beside test_initialization.R, which is left as
-# it is.
+# Claude. Kept beside test_initialization.R, whose name was taken.
 
 ## D1 (decision D1). The reported log fold change takes log(y + 1/2) of a
 ## donor's summed count, which is `NaN` for a sum below -1/2, and no

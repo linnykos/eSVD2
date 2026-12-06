@@ -5,7 +5,7 @@ context("Test compute_log_fold_change: findings of the Phase 4 code review")
 # and were not approved by ID; they decide nothing new (both turn a stop
 # with R's own "missing value where TRUE/FALSE needed" into the stop the
 # package already meant to give).
-# Drafted by Claude; not yet reviewed.
+# Drafted by Claude.
 
 ## Review finding V1. `eSVD()` builds the donor-level design before the
 ## fit (decision Q11), and that code compares each covariate with its donor

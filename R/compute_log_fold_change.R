@@ -3,7 +3,6 @@
 # package. The estimator is written out in formulas in
 # additional_context/test-plan_2026-12-04_donor-wls.md; the step numbers in
 # the comments below are that section's.
-# Drafted by Claude; not yet reviewed.
 
 # ---- constants ---------------------------------------------------------------
 
@@ -33,7 +32,10 @@
 #' weighted regression of the individuals' log mean expression. \code{eSVD}
 #' and \code{eSVD_helper} call this function themselves; call it directly
 #' only at the end of a stage-by-stage analysis, after
-#' \code{compute_pvalue}.
+#' \code{compute_pvalue}. Called directly, the function stops on an input
+#' it cannot handle; inside \code{eSVD} and \code{eSVD_helper} the same
+#' stop becomes a warning and both vectors are \code{NA}, so that the fit
+#' and its p-values are not lost.
 #'
 #' \strong{The fold change and the p-value are two different estimators.}
 #' The p-value of the package (\code{compute_pvalue}) comes from the
@@ -90,7 +92,9 @@
 #' \code{NA} in both vectors. The function stops when fewer than 10 genes
 #' have a count, when the design leaves no residual degree of freedom
 #' (individuals minus design columns), when the cohort would be refused a
-#' p-value (see \code{compute_test_statistic}), and when the arms recorded
+#' p-value (see \code{compute_test_statistic}), when \code{input_obj} names
+#' no case-control column (\code{initialize_esvd} was called with
+#' \code{case_control_variable = NULL}), and when the arms recorded
 #' by the test step no longer agree with \code{input_obj$case_control} or
 #' name an individual with no cell left.
 #'
@@ -124,6 +128,41 @@
 #' @references Smyth, G. K. (2004). Linear models and empirical Bayes
 #' methods for assessing differential expression in microarray experiments.
 #' \emph{Statistical Applications in Genetics and Molecular Biology}, 3(1).
+#' @examples
+#' \donttest{
+#' if(requireNamespace("SeuratObject", quietly = TRUE)){
+#'   set.seed(10)
+#'   sim <- generate_null(cell_per_person = 15, num_genes = 60,
+#'                        num_individuals = 8)
+#'   meta_df <- data.frame(sim$covariates[, c("CC", "Sex", "Age")])
+#'   meta_df$Sex <- factor(meta_df$Sex)
+#'   meta_df$Individual <- sim$metadata_individual
+#'   rownames(meta_df) <- rownames(sim$obs_mat)
+#'   # Seurat rewrites "gene_1" as "gene-1" (with a warning); rename first
+#'   count_mat <- Matrix::t(sim$obs_mat)
+#'   rownames(count_mat) <- gsub("_", "", rownames(count_mat))
+#'   seurat_obj <- SeuratObject::CreateSeuratObject(counts = count_mat,
+#'                                                  meta.data = meta_df)
+#'
+#'   # eSVD() has already called the function; with the default
+#'   # bool_diet = TRUE the object no longer holds the counts, so a second
+#'   # call needs the Seurat object and gives the same two vectors
+#'   esvd_obj <- eSVD(batch_var_prefix = NULL,
+#'                    case_control_levels = c("0", "1"),
+#'                    case_control_var = "CC",
+#'                    categorical_vars = "Sex",
+#'                    id_var = "Individual",
+#'                    numerical_vars = "Age",
+#'                    seurat_obj = seurat_obj,
+#'                    k = 2,
+#'                    max_iter = 5)
+#'   esvd_obj <- compute_log_fold_change(esvd_obj, seurat_obj = seurat_obj)
+#'   print(utils::head(cbind(log2fc = esvd_obj$log2fc_vec,
+#'                           log2fc_se = esvd_obj$log2fc_se_vec)))
+#'   print(esvd_obj$param$log2fc_shift)
+#'   print(esvd_obj$param$log2fc_design_kept)
+#' }
+#' }
 #' @export
 compute_log_fold_change <- function(input_obj, ...){
   UseMethod("compute_log_fold_change")
@@ -152,6 +191,14 @@ compute_log_fold_change.eSVD <- function(input_obj,
   if(length(missing_vec) > 0){
     stop("`input_obj$param` has no `", paste0(missing_vec, collapse = "`, `"),
          "`; run `estimate_nuisance()` and `compute_posterior()` first")
+  }
+  # `initialize_esvd()` allows an object with no named case-control column
+  # (the arms then come from `metadata_case_control`), and the p-value
+  # steps run on it. The fold change is that column's coefficient.
+  if(is.null(param[["init_case_control_variable"]])){
+    stop("the log fold change needs the case-control column of ",
+         "`covariates` to be named, and `input_obj` records none; pass ",
+         "`case_control_variable` to `initialize_esvd()`")
   }
   .check_fit_is_named(input_obj)
 
@@ -787,7 +834,9 @@ compute_log_fold_change.eSVD <- function(input_obj,
 #' is fitted by weighted least squares with weights
 #' \code{1 / (tau2 + phi / mu)}.
 #'
-#' Stops when the design leaves no residual degree of freedom, and when
+#' Stops when the design leaves no residual degree of freedom, when either
+#' variance constant is not finite before the clamp (the fitted expected
+#' counts are all equal, so the slope is 0/0), and when
 #' both variance constants are \emph{exactly} zero after the clamp. Log
 #' donor expression that is constant only up to rounding gives constants of
 #' the order of 1e-32, which are not zero: the function then returns
@@ -838,6 +887,15 @@ compute_log_fold_change.eSVD <- function(input_obj,
     tau2 = mean(squared_vec) - slope * mean(inverse_count_vec),
     phi = slope
   )
+  # The slope is 0/0 when the reciprocal counts are all one number, and
+  # `pmax()` would pass the NaN on to the comparison below.
+  if(!all(is.finite(variance_coef_raw))){
+    stop("the variance model of the log donor means cannot be fitted: ",
+         "tau^2 = ", signif(variance_coef_raw[["tau2"]], 3), " and phi = ",
+         signif(variance_coef_raw[["phi"]], 3), " are not finite; the ",
+         "fitted expected counts are all equal, or one of them is zero or ",
+         "not finite")
+  }
   variance_coef <- pmax(variance_coef_raw, 0)
   if(all(variance_coef == 0)){
     stop("the variance model of the log donor means has no positive part: ",

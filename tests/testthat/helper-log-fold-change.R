@@ -1,8 +1,8 @@
-# helper-log-fold-change_claude.R
+# helper-log-fold-change.R
 #
 # Fixtures for the tests of the reported log2 fold change and its standard
 # error (additional_context/test-plan_2026-12-04_donor-wls.md). Drafted by
-# Claude; not yet reviewed.
+# Claude.
 #
 # The tests were written BEFORE the function. Each test names the unexported
 # helper it calls, so this file and the three test files together state the

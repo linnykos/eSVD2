@@ -1,0 +1,8 @@
+Responding to additional_context/phase4_2026-12-05_donor-wls.md:
+
+* V3: Let's use your recommendation: "(b) eSVD() alone catches an error of this last step, warns with the message and returns the object with an NA pair"
+* V4: Let's go with "(a) the method stops first with a message that the fold change needs the case-control column to be named". In general, eSVD must need a case-control column to be named.
+* V5: Let's use your recommendation: "(b) stop with the function's own message when either raw constant is not finite"
+* V6: Let's go with your recommendation: "(a) an example on the new function and 60 genes in the three examples"
+* V7: Let's go with your recommendation: "Wrap that call in .muffle_uncentred_fold_change() (an edit to an existing test file)"
+* V8: Yes, "On review, rename it to R/compute_log_fold_change.R; the same for the test files."

@@ -59,6 +59,20 @@
   no longer agree with the object: a cell of a tested individual whose
   `case_control` entry was changed, or a tested individual with no cell
   left. Rerun `compute_test_statistic()` after editing either.
+* **`eSVD()` does not lose a fit to the fold change.** The fold change is
+  the last step and has stops that no check before the fit can make (a
+  summed library size that is zero or not finite, a variance model with no
+  positive part, too few distinct gene levels for the trend). When
+  `compute_log_fold_change()` stops inside `eSVD()`, `eSVD()` warns with
+  the step's message and returns the fit and its p-values with
+  `log2fc_vec` and `log2fc_se_vec` `NA` for every gene, and no `log2fc_*`
+  entry in `param`. Code that reads `param$log2fc_shift` after `eSVD()`
+  finds `NULL` in that case. `compute_log_fold_change()` called directly
+  still stops.
+* `compute_log_fold_change()` stops, with a message that says so, on an
+  object with no named case-control column (`initialize_esvd()` called
+  with `case_control_variable = NULL` and `metadata_case_control`). The
+  p-value steps still run on such an object.
 * An object saved by 1.2.0 or by a development version may carry
   `log2fc_vec` and `log2fc_se_vec` from the delta-method estimator that
   1.2.0 removed. `report_results()` now reads those names, so it reports

@@ -129,7 +129,9 @@ log2 fold change and its standard error, see
 \code{compute_log_fold_change}; they are Wald-like and come from a
 regression of the individuals' log expression, while the p-value comes
 from the posterior, so their ratio is not the statistic behind the
-p-value), \code{param}, \code{case_control},
+p-value; if \code{compute_log_fold_change} stops, this function warns
+with its message and both vectors are \code{NA} for every gene, with no
+\code{log2fc_*} entry in \code{param}), \code{param}, \code{case_control},
 \code{individual}, \code{latest_Fit} and the fit it names (an
 \code{eSVD_Fit} with \code{x_mat}, \code{y_mat}, \code{z_mat},
 \code{nuisance_vec} and the other per-gene vectors of
@@ -188,7 +190,7 @@ Lin, Qiu and Roeder (2024) \doi{10.1186/s12859-024-05724-7}.
 \donttest{
 if(requireNamespace("SeuratObject", quietly = TRUE)){
   set.seed(10)
-  sim <- generate_null(cell_per_person = 15, num_genes = 40,
+  sim <- generate_null(cell_per_person = 15, num_genes = 60,
                        num_individuals = 8)
   meta_df <- data.frame(sim$covariates[, c("CC", "Sex", "Age")])
   meta_df$Sex <- factor(meta_df$Sex)

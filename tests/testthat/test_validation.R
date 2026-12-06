@@ -406,7 +406,9 @@ test_that("T-ESVD-12: eSVD accepts a numeric or character categorical variable",
                                      c("indiv_1", "indiv_4", "indiv_5"))
   seurat_obj <- .tiny_seurat(dat = dat_list$dat, covariate_df = covariate_df)
 
-  res <- .muffle_locfdr_fallback(
+  # F-TINY has 20 genes, so the fold change is reported uncentred with a
+  # warning (asserted by C3a to C3c); this test is about the covariates.
+  res <- .muffle_uncentred_fold_change(.muffle_locfdr_fallback(
     eSVD(batch_var_prefix = NULL,
          case_control_levels = c("0", "1"),
          case_control_var = "CC",
@@ -416,7 +418,7 @@ test_that("T-ESVD-12: eSVD accepts a numeric or character categorical variable",
          seurat_obj = seurat_obj,
          k = 2,
          max_iter = 2)
-  )
+  ))
 
   expect_true(inherits(res, "eSVD"))
   z_cols <- colnames(res$fit_Second$z_mat)

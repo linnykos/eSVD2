@@ -4,7 +4,7 @@ context("Test the helpers of compute_log_fold_change")
 # the unfloored library (L), the donor summaries (S), the donor-level design
 # (G), the variance model and the weighted regression (W), the moderation of
 # the variance (M) and the centring (C). Each test carries its plan ID.
-# Drafted by Claude before the function was written; not yet reviewed.
+# Drafted by Claude before the function was written.
 
 # ---- fixtures ---------------------------------------------------------------
 

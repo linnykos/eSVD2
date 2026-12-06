@@ -1181,3 +1181,16 @@ would write first.
 - Open: D4 (ASD article and refit), the rendered `eSVD2.html`, the pkgdown site and Phase 5 were not done.
 - Rationale: V1 and V2 went into a new `_claude` test file so that no test of the red set was touched; the M6 warning was reworded without a test because its pattern still matches.
 - Plan mode was entered and the plan approved before any edit; nothing committed.
+
+### [2026-12-05] (Session 48 — round-4 decisions of the `donor_wls` port built; Phase 5 filed)
+- Kevin answered V3 to V8 (`additional_context/2026-12-05_test-plan-donor-wls_decisions_round4.txt`): V3 (b), V4 (a), V5 (b), V6 (a), V7 wrap, V8 rename; each answer is quoted beside its item in `phase4_2026-12-05_donor-wls.md`.
+- Built V3 to V8, tests first: the three new tests (`test_log_fold_change_round4_claude.R`) failed before the fixes, which also reproduced V4's dimnames error and V5's `if()` error that Phase 4 had only read from source.
+- Decision (Claude's, to confirm): V4 was built as option (a) alone; `initialize_esvd(case_control_variable = NULL)` stays allowed although Kevin's answer adds "in general, eSVD must need a case-control column to be named".
+- Decision (Claude's, to confirm): `test_initialization_claude.R` became `test_initialization_negative_counts.R` because the plain name exists; on V3's failure path no `log2fc_*` entry is written to `param`.
+- Rationale: V3's test plants the failure by mocking the step, so it does not depend on which of the step's stops a toy cohort reaches; the unmocked run beside it shows only the pair was lost.
+- Plan mode was not entered this session (the master `CLAUDE.md` asks for it): Kevin's message said to continue if no question arose, and the decisions file fixed each change by option.
+- `/code-review` (medium): six findings; two documentation fixes made (the new example printed only its last value; `?eSVD_helper` did not state the NA-on-failure path), three filed as E3, E5, E9.
+- Phase 5: every regime axis of the pitfalls file run against the port; filed as `test-plan_2026-12-05_donor-wls-phase5.md` (E1 to E13), nothing fixed.
+- Finding (E1): a duplicated gene name gives the first gene the second's fold change in the stage-by-stage pipeline; (E2) a fractional `block_size` changes the numbers; (E3) `options(warn = 2)` defeats V3's guard; (E4) `bool_covariates_as_library = FALSE` leaves a cell-level covariate unadjusted.
+- Open: E1 to E10; whether `initialize_esvd()` should refuse a `NULL` case-control variable; D4, the rendered vignette and the pkgdown site.
+- `R CMD check --as-cran` on `eSVD2_1.3.0.tar.gz`, built after the last edit: `Status: 3 NOTEs` (new submission; top-level `figure`; HTML Tidy too old), the baseline, with `[ FAIL 0 | WARN 0 | SKIP 20 | PASS 2385 ]` inside the check.

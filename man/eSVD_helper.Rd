@@ -79,6 +79,9 @@ freedom are defined.}
 Either \code{NA} (the cohort was rejected; see the warning), or
 the \code{eSVD} object returned by \code{eSVD} with the removed genes
 reinserted as described above and an added element \code{gene_status}.
+As in \code{eSVD}, if \code{compute_log_fold_change} stops, the function
+warns with its message and \code{log2fc_vec} and \code{log2fc_se_vec}
+are \code{NA} for every gene; the p-values are returned all the same.
 }
 \description{
 The recommended entry point. It wraps \code{eSVD} in the five steps a
@@ -123,7 +126,7 @@ differ from a run that kept the all-zero genes; they equal a run of
 \donttest{
 if(requireNamespace("SeuratObject", quietly = TRUE)){
   set.seed(10)
-  sim <- generate_null(cell_per_person = 15, num_genes = 40,
+  sim <- generate_null(cell_per_person = 15, num_genes = 60,
                        num_individuals = 8)
   meta_df <- data.frame(sim$covariates[, c("CC", "Sex", "Age")])
   meta_df$Sex <- factor(meta_df$Sex)

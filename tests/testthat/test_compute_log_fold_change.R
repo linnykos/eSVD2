@@ -7,8 +7,8 @@ context("Test compute_log_fold_change")
 # whole rule against the rule file and against the generating truth (R), and
 # the invariances (I). Each test carries its plan ID. The wiring into
 # `eSVD()` and the object method are in
-# test_log_fold_change_wiring_claude.R.
-# Drafted by Claude before the function was written; not yet reviewed.
+# test_log_fold_change_wiring.R.
+# Drafted by Claude before the function was written.
 
 # ---- fixtures ---------------------------------------------------------------
 

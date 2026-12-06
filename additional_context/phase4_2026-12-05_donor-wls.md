@@ -102,6 +102,11 @@ article still calls the columns placeholders (D4, see below).
   message and returns the object with an `NA` pair, while
   `compute_log_fold_change()` called directly still stops. Recommend (b).
   It needs a test that the object and its p-values survive.
+  [[Kevin: Let's use your recommendation: "(b) eSVD() alone catches an error of this last step, warns with the message and returns the object with an NA pair"]]
+  Resolved: ✅ (round 4) built; test V3 in `test_log_fold_change_round4_claude.R`.
+  What it costs: `param` has no `log2fc_*` entry on that path, and under
+  `options(warn = 2)` the warning is itself an error (E3 of the Phase 5
+  plan).
 - **V4. [DECISION]** `initialize_esvd()` allows
   `case_control_variable = NULL` with `metadata_case_control` given, and
   the p-value steps run on such an object. The port then stops with
@@ -110,23 +115,46 @@ article still calls the columns placeholders (D4, see below).
   first with a message that the fold change needs the case-control column
   to be named; (b) the port works without it, taking the arms from the
   recorded individuals and treating no column as the arm. Recommend (a).
+  [[Kevin: Let's go with "(a) the method stops first with a message that the fold change needs the case-control column to be named". In general, eSVD must need a case-control column to be named.]]
+  Resolved: ✅ (round 4) built; test V4. The dimnames error was reproduced
+  before the fix. `eSVD()` already requires `case_control_var`;
+  `initialize_esvd(case_control_variable = NULL)` was left allowed, since
+  the answer chose (a) and the p-value steps use it (Claude's reading of
+  the second sentence; say so if `initialize_esvd()` should refuse it too).
 - **V5. [DECISION]** `.donor_wls()` stops with "missing value where
   TRUE/FALSE needed" when the fitted expected counts are all equal, so
   that the slope of the variance model is 0/0 (read from source; not
   reproduced; no real cohort). Options: (a) leave it, as F7; (b) stop
   with the function's own message when either raw constant is not finite.
   Recommend (b), one line and a test.
+  [[Kevin: Let's use your recommendation: "(b) stop with the function's own message when either raw constant is not finite"]]
+  Resolved: ✅ (round 4) built; test V5. The `if()` error was reproduced
+  before the fix on two inputs (constant log expression; reciprocals that
+  underflow). The same message now also meets an `NA` count handed to the
+  worker (E6 of the Phase 5 plan).
 - **V6. [DECISION]** `compute_log_fold_change()` has no `@examples`
   (`R CMD check` does not ask; a CRAN reviewer may), and the examples of
   `eSVD()` and `eSVD_helper()` use 40 genes and so now print the
   "uncentred" warning. Options: (a) an example on the new function and 60
   genes in the three examples; (b) leave. Recommend (a).
+  [[Kevin: Let's go with your recommendation: "(a) an example on the new function and 60 genes in the three examples"]]
+  Resolved: ✅ (round 4) the examples of `eSVD()`, `eSVD_helper()` and
+  `compute_log_fold_change()` use 60 genes and run with no warning. The
+  other 40-gene examples do not reach the fold change and were left.
 - **V7. [DECISION]** Carried from the red set: T-ESVD-12 calls `eSVD()`
   directly on 20 genes and warns "uncentred". Wrap that call in
   `.muffle_uncentred_fold_change()` (an edit to an existing test file), or
   leave the warning. Recommend wrapping.
+  [[Kevin: Let's go with your recommendation: "Wrap that call in .muffle_uncentred_fold_change() (an edit to an existing test file)"]]
+  Resolved: ✅ (round 4) `test_validation.R`, T-ESVD-12; the suite has no
+  warning left.
 - **V8.** The file is `R/compute_log_fold_change_claude.R`. On review,
   rename it to `R/compute_log_fold_change.R`; the same for the test files.
+  [[Kevin: Yes, "On review, rename it to R/compute_log_fold_change.R; the same for the test files."]]
+  Resolved: ✅ (round 4) renamed with `git mv`: the `R/` file, the helper
+  and four test files lose the suffix. `test_initialization_claude.R`
+  became `test_initialization_negative_counts.R`, because
+  `test_initialization.R` exists and was not edited.
 
 ## Not done
 
@@ -151,3 +179,27 @@ the `stored` rule reads the new pair and no longer the delta-method one; a
 generator that makes a cohort of fewer than 10 genes, or with as many
 donor-level covariates as donors less two, is refused by `eSVD()`; one of
 fewer than 50 genes warns.
+
+## Round 4 (2026-12-05): V3 to V8 built
+
+Kevin's answers are in
+`additional_context/2026-12-05_test-plan-donor-wls_decisions_round4.txt`
+and are quoted beside each item above.
+
+- **Tests first.** `tests/testthat/test_log_fold_change_round4_claude.R`
+  (V3, V4, V5; 44 expectations) was written before the fixes and failed
+  on all three: V3 with the planted error, V4 with "length of 'dimnames'
+  [2] not equal to array extent", V5 with "missing value where TRUE/FALSE
+  needed". It is the one `_claude` file left in `tests/testthat/`.
+- **Suite**: 33 files, 387 tests, 2830 expectations, 0 failed, 0 skipped,
+  0 warnings (`NOT_CRAN=true`).
+- **`R CMD check --as-cran`** on `eSVD2_1.3.0.tar.gz`, built after the last edit: `Status: 3 NOTEs` (new submission; top-level `figure`; HTML Tidy too old), the baseline, with `[ FAIL 0 | WARN 0 | SKIP 20 | PASS 2385 ]` inside the check.
+- **Revert checks**, each fix removed alone in a scratch copy: V3's guard
+  is caught by test V3 (error), V4's stop by test V4 (4 of 7 expectations),
+  V5's stop by test V5 (2 of 3).
+- **`/code-review`** (medium) on the working-tree diff: six findings. Two
+  were fixed as documentation inside V3 and V6 (the new example printed
+  only its last value; `?eSVD_helper` and `?compute_log_fold_change` now
+  state the NA-on-failure path). Three are decisions E3, E5 and E9 of the
+  Phase 5 plan. The sixth was the stale rows of `CLAUDE.md`, now updated.
+- **Phase 5** is `additional_context/test-plan_2026-12-05_donor-wls-phase5.md`.

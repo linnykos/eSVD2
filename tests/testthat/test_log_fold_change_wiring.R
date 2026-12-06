@@ -5,7 +5,7 @@ context("Test the wiring of compute_log_fold_change")
 # I8, I9): the exported method `compute_log_fold_change()`, and what
 # `eSVD()`, `eSVD_helper()`, `report_results()` and `recompute_pvalue()` do
 # with the pair. Each test carries its plan ID.
-# Drafted by Claude before the function was written; not yet reviewed.
+# Drafted by Claude before the function was written.
 #
 # Two fitted fixtures. F-WIDE (60 genes, 8 individuals) is centred; F-TINY
 # (20 genes, 6 individuals) has fewer than 50 genes, so the port reports it
