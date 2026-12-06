@@ -54,9 +54,27 @@ listed with a recommended answer each in § Open questions. A follow-up in
 conversation the same day settled Q1 (the vectors keep the names
 `log2fc_vec` and `log2fc_se_vec`; objects saved by 1.2.0 are of no
 concern) and asked for concrete recommendations on Q2, Q3 (which is C3's
-count) and Q4, now written out there; it also surfaced Q11. Open now:
-Q2 to Q11, ten questions. The plan is not ready for Phase 3 until they
-are answered.
+count) and Q4, now written out there; it also surfaced Q11. Open after pass 1:
+Q2 to Q11, ten questions.
+
+Pass 2, 2026-12-05: Kevin's answers to Q2 to Q11 are in
+`additional_context/2026-12-05_test-plan-donor-wls_decisions_round2.txt`
+and are folded in below, each quoted verbatim under its question in
+§ Open questions and resolved again, with its costs, at the bullet it
+unblocks. Eight take the recommendation (Q2 to Q8, Q11). Two do not: Q9
+(R1 is skipped under `R CMD check`; no copy of the rule file ships) and
+Q10 (a tested donor whose cells disagree with its recorded arm is an
+error naming the donor, which supersedes the pass-1 answer to P4). One
+test is new, X12 (from Q11). **No question is open.** The plan waits
+only for Kevin to say which IDs to implement; Phase 3 starts in a fresh
+session. Three readings made while folding pass 2 in were confirmed by
+Kevin in conversation the same day: Q3's table is the contract in full,
+its last row included (`[[kevin: Q3: Yes, you are correct.]]`); Q10's
+error also covers a donor in both recorded vectors (`[[kevin: Q10: yes,
+this is good.]]`); G4's warning is raised once, by the port, and not by
+the up-front check of `eSVD()` (`[[kevin: Q11: Yes, this is good.]]`).
+Kevin also asked what R1 is meant to test; the explanation is under R1,
+and after reading it he kept Q9(b) (`[[kevin: Let's keep (b).]]`).
 
 **A standing instruction from pass 1.** `[[kevin: Please make sure the new
 version of the eSVD package will not store the Wald p-value anywhere. We
@@ -197,15 +215,17 @@ $$\mathrm{log2fc}_g = \widehat{\mathrm{lfc}}_g - \delta_0 \cdot
   \mathrm{se}_g \text{ unchanged}.$$
 
 The median is over the same genes the null was fitted to (C4). Below a
-stated gene count there is no centring and the shift is 0 (C3; the count,
-recommended 50, is Q3, where the behaviour at every gene count is
-tabulated). `multtest()`'s warning is not suppressed (P11).
+count of 50 analysed genes there is no centring and the shift is 0 (C3,
+Q3; the behaviour at every gene count is tabulated under Q3).
+`multtest()`'s warning is not suppressed (P11).
 
 **What is stored.** Two named numeric vectors, `log2fc_vec` and
 `log2fc_se_vec` (A5, Q1), one entry per gene in the order of
-`teststat_vec`, `NA` for every gene outside $\mathcal{G}$ (Q4 confirms the
-`NA`). Whether four short entries in `param` accompany them is Q2. No
-p-value of any kind is derived from them (A6).
+`teststat_vec`, `NA_real_` for every gene outside $\mathcal{G}$ (Q4).
+Four entries in `param` accompany them (Q2): `log2fc_shift`,
+`log2fc_null_method`, `log2fc_design_kept` and `log2fc_design_dropped`.
+Nothing else is stored, and no p-value of any kind is derived from the
+pair (A6).
 
 **What the pair estimates (R4).** $b_g$ is the arm coefficient of a
 regression of *log* donor expression, so it estimates the difference
@@ -321,6 +341,8 @@ result; each is a place where research code met only friendly input.
     that mean, not the first cell's. Cost: the second half of the
     recommendation, recording which columns entered the design in
     `param`, depends on A5, which stores no list; see Q2.
+  - ✅ RESOLVED (Q2, pass 2): the columns are recorded, as
+    `param$log2fc_design_kept`.
 - **P4. [DECISION]** The arm of a donor is read from the donor's first cell
   (`case_control_vec[match(donor, individual)]`). A donor whose cells
   disagree is assigned silently. Current behaviour: no check. The package
@@ -340,6 +362,26 @@ result; each is a place where research code met only friendly input.
     summed into that donor without a message. Cost: G6 (the error naming
     the donor) is withdrawn. The two answers pull slightly apart (A8's
     quoted recommendation names P4's check), so the reading is Q10.
+  - **Superseded in pass 2 by Q10.** `[[kevin: Actually, let's go with
+    "The alternative is P4's original recommendation, an error naming the
+    donor.". I think this is safer, and the check shouldn't take too much
+    time.]]`
+  - ✅ RESOLVED (P4, through Q10): the check is made, and the "no check"
+    of pass 1 no longer holds. The port takes each donor's arm from the
+    two recorded vectors (A8, unchanged) and stops when any cell of a
+    tested donor has a `case_control` entry that disagrees with that
+    donor's recorded arm, or when a donor is in both recorded vectors.
+    The message names the donors (the first five, and their count). G6
+    is the error again. What the check can catch, read from source on
+    2026-12-05: `eSVD()` (`R/eSVD.R`, an error naming the donors) and
+    `compute_test_statistic.eSVD()` (a bare `stopifnot()`) both derive
+    the two vectors from the cells and already refuse a donor whose
+    cells are in both arms. So a disagreement reaches the port only when
+    `case_control` or `individual` on the object was changed after the
+    test step recorded the vectors: the check guards against a stale
+    record, and the remedy the message gives is to rerun the test step
+    (X6). Cost: one comparison of two vectors of length $n$, no pass
+    over the counts.
 - **P5. [DECISION]** Sparse counts are refused with `'x' must be numeric`
   (`rowsum()` has no method for a `dgCMatrix`). An `eSVD` object stores `dat`
   as a `dgCMatrix`, so the rule as written cannot be called on one; the
@@ -445,6 +487,10 @@ result; each is a place where research code met only friendly input.
     and again from `compute_pvalue()`. The other half, recording the
     method and the shift, conflicts with A5, which stores two vectors and
     no list: Q2.
+  - ✅ RESOLVED (Q2, pass 2): both are recorded, as
+    `param$log2fc_null_method` and `param$log2fc_shift`, so a saved
+    object says whether its shift came from a fallback null after the
+    warning is gone.
 - **P12.** The two variance constants are clamped at zero separately
   (`pmax(c(intercept, slope), 0)`). When the slope is clamped to zero the
   intercept is not refitted (it stays `mean(sq) - slope * mean(1 / mu)` with
@@ -471,6 +517,8 @@ result; each is a place where research code met only friendly input.
   - Answered at G4, where the tolerance is measured: a copy of the arm
     with noise of 1e-8 is dropped and one with noise of 1e-7 is kept with
     every SE multiplied by 6.7 million. Open as Q5 (the tolerance).
+  - ✅ RESOLVED (P13, through Q5, pass 2): the tolerance is 1e-2 on the
+    centred columns; see G4.
 
 ---
 
@@ -498,7 +546,7 @@ result; each is a place where research code met only friendly input.
     vectors plus its intermediate quantities: $\hat\tau^2$, $\hat\phi$,
     $\nu$, $d_0$, the shift, `multtest()`'s method, the kept design
     columns) so the tests of §5 to §7 can read them; the method keeps
-    only the two vectors (A5).
+    only the two vectors (A5) and, after Q2, the four `param` entries.
 - **A3. [DECISION]** Where it runs. Options: (a) inside `eSVD()` on both
   paths, after the final fit and **before** `bool_diet` drops `dat` and
   `covariates`, so every object carries the pair; (b) only when the user
@@ -514,6 +562,12 @@ result; each is a place where research code met only friendly input.
     `covariates`. Whether the diet path (`compute_test_per_gene()`)
     records `posterior_bool_covariates_as_library` is not yet traced; if
     it does not, the port needs it recorded there. X1 is the test.
+  - Traced on 2026-12-05 (pass 2): it does. `compute_test_per_gene()`
+    writes `.format_param_posterior()`'s entries, the boolean among them,
+    and the two test-individual vectors to `param`, so the diet path
+    needs no change for L1 or A8.
+  - Added by Q11 (pass 2): the two input-only stops of the port (P6, P7)
+    are also checked at the top of `eSVD()`, before any fitting (X12).
 - **A4. [DECISION]** A diet object made earlier has no counts. Recommend the
   convention of `recompute_pvalue()`: `seurat_obj = NULL` as an argument,
   required when `input_obj$dat` is absent, with the rebuild checked by
@@ -549,6 +603,14 @@ result; each is a place where research code met only friendly input.
     settled the same day in favour of these names (Q1). Still open:
     whether the scalars that P3 and P11 asked to record go anywhere
     (Q2, with a concrete four-entry proposal).
+  - ✅ RESOLVED (A5 in full, through Q2, pass 2): `[[kevin: Yes, let's
+    use the recommendation: recording log2fc_shift, log2fc_null_method,
+    log2fc_design_kept, and log2fc_design_dropped.]]` The object gains
+    the two vectors and those four entries of `param`, and nothing else.
+    Costs (i) and (ii) above no longer apply: the centring can be undone
+    from the object (`log2fc_vec + param$log2fc_shift`), and a dropped
+    covariate or a fallback null is on the saved object. New costs are
+    listed under Q2.
 - **A6. [DECISION]** A p-value for the pair. The final recommendation of the
   2026-11-16 report takes the p-value "from the same pair". Options:
   (a) store only the fold change and the SE; the p-value stays the
@@ -610,6 +672,11 @@ result; each is a place where research code met only friendly input.
     same check" is the cohort check only, not a check of cell-level
     agreement (Q10). Cost: the port cannot run before the test step has
     recorded the two vectors (X8, still unanswered: Q8).
+  - Changed in pass 2. Q10: "the same check" now *does* include the
+    cell-level agreement of P4, as A8's quoted recommendation had named
+    it; the reading in the lines above is withdrawn. Q8: called before
+    the test step, the port stops with a message naming
+    `compute_test_statistic()` (X8).
 - **A9. [DECISION]** An object saved by 1.2.0 carries `log2fc_vec`,
   `log2fc_se_vec`, `case_var`, `control_var` from the deleted code.
   `report_results()` currently ignores them. After the port it would read
@@ -749,7 +816,7 @@ within donors (donors x genes) and never as a cells x genes matrix.
     | How the column is found | Columns removed from the library | Result |
     |---|---|---|
     | exact name: `setdiff(colnames(covariates), "CC")` or `%in%` | `CC` | right |
-    | pattern: `grep("CC", colnames(covariates))` | `CC` and `CC_batch` | wrong, silently: the batch effect $\exp(C_{i,\texttt{CC\_batch}} Z_{g,\texttt{CC\_batch}})$ is no longer divided out, and every gene with a batch coefficient gets a different fold change |
+    | pattern: `grep("CC", colnames(covariates))` | `CC` and `CC_batch` | wrong, silently: the batch effect $\exp(C_{i,b} Z_{g,b})$, with $b$ the column `CC_batch`, is no longer divided out, and every gene with a batch coefficient gets a different fold change |
 
     Nothing is wrong today. The rule file and `.nuisance_library_idx()`
     both match the exact name. L7 is a guard for the future: a test that
@@ -901,8 +968,8 @@ dependent columns removed and the kept names recorded.
   - **What it costs.** When the dropped column duplicates the arm, the
     reported fold change is the one *unadjusted* for that covariate. That
     is the right number to report only because the adjusted one does not
-    exist; the warning has to say so, and the dropped names are stored
-    nowhere (A5), so the warning is the only record (Q2).
+    exist; the warning has to say so. After Q2 the dropped names are
+    also kept on the object, in `param$log2fc_design_dropped`.
   - **The number to choose: Q5.** (a) `tol = 1e-7`, `lm()`'s convention:
     only numerical duplicates are dropped, and the table above still
     applies above 1e-7 (kept, SE up to ten million times too large).
@@ -915,6 +982,18 @@ dependent columns removed and the kept names recorded.
     donors one flipped donor moves $\rho$ further still. Between
     $\rho = 0.01$ and $\rho = 1$ the column is kept and the SE is
     honestly larger, which is ordinary regression and needs no warning.
+  - `[[kevin: Let's go with your recommendation: "(b) 1e-2, a covariate is
+    dropped when the earlier columns explain more than 99.99% of its
+    variance"]]`
+  - ✅ RESOLVED (G4 and P13, through Q5, pass 2): `tol = 1e-2`, one
+    internal constant, not an argument. Costs: (i) between
+    $\rho = 0.01$ and $\rho = 1$ a column is kept without a word, so a
+    covariate that is nearly the arm can still multiply the SE by up to
+    100; (ii) $q$, and so the residual degrees of freedom of P7, is
+    counted after the drop, at this tolerance, in the port and in the
+    up-front check of `eSVD()` alike (Q11, X12); (iii) the kept and
+    dropped names go to `param` (Q2), and G4a, G4c and G4f assert the
+    two entries as well as the warning.
   - **Tests (replace the bullet's oracle line).** G4a: the arm plus 1e-9
     noise is dropped, the warning names it, and the pair equals the fit
     with that column removed by hand (`[oracle]`). G4b: the arm plus
@@ -930,14 +1009,19 @@ dependent columns removed and the kept names recorded.
   to the arm coefficient, and the residual df drop by one. The test asserts
   the df and that the arm coefficient equals the fit without that donor.
   **Oracle:** `[invariant]`.
-- **G6.** (Rewritten after P4.) The arm comes from the recorded
-  individuals (A8), and a cell whose `case_control` entry disagrees with
-  its donor's recorded arm changes nothing: flipping that entry for one
-  cell, or for every cell of a donor, leaves the pair identical. The
-  original bullet, an error naming the donor, is withdrawn by
-  `[[kevin: We can stick with "Current behaviour: no check. "]]` (Q10
-  confirms the reading).
-  **Oracle:** `[invariant]`.
+- **G6.** (Rewritten after P4 in pass 1, and back to its original form
+  after Q10 in pass 2.) The arm comes from the recorded individuals (A8),
+  and a tested donor whose cells disagree with its recorded arm is an
+  error naming the donor. On an object that has been through the test
+  step: G6a, flipping the `case_control` entry of one cell of donor `d1`
+  stops with a message containing `d1`; G6b, flipping every cell of `d1`
+  stops the same way (the record is stale, not the cell); G6c, putting
+  `d1` in both recorded vectors stops; G6d, flipping a cell of a donor
+  that is in neither recorded vector changes nothing (its cells are not
+  used, A8); G6e, after the test step is rerun on the flipped object the
+  port runs (X6). The pass-1 version of this bullet, "the flip leaves
+  the pair identical", is withdrawn.
+  **Oracle:** `expect_error(regexp = )` for a to c; `[invariant]` for d.
 - **G7.** The row order of `D` matches the row order of the donor summaries
   when donors are named so that sort order differs from appearance order
   (`d10` before `d2`).
@@ -958,7 +1042,9 @@ on `n - q` degrees of freedom.
   port's worker returns the same `variance_coef`, weights, arm coefficients,
   `a_g` and residual variances as the rule file's body, re-run line by line
   in the test up to that stage.
-  **Oracle:** `[oracle]` second implementation (the rule file).
+  **Oracle:** `[oracle]` second implementation (the rule file). After Q9
+  it reads the rule file in place and skips under `R CMD check`, as R1
+  does.
 - **W2.** Given the weights, the arm coefficient, its variance factor and
   the residual variance of each gene equal `stats::lm.wfit()`'s.
   **Oracle:** `[oracle]` `stats::lm.wfit(x = D, y = log_mat[, j], w = W[, j])`
@@ -1092,6 +1178,13 @@ on `n - q` degrees of freedom.
     (`[oracle]` the projection computed in the test with `stats::lm.fit()`).
     The arm part is tested by C5 and I7, which exist. Teeth for W4a: the
     same test fails when step 4 is skipped, because $\Delta_g \ne 0$.
+  - `[[kevin: Let's go with your recommendation for W4: "Recommend
+    yes."]]`
+  - ✅ RESOLVED (W4, through Q6, pass 2): step 4 is ported unchanged,
+    with W4a and W4b. The two side effects are left alone and stay out
+    of scope: the offsets are treated as known (an effect on $S_g$ of
+    relative order $1/G$, my estimate, largest at the 10-gene minimum),
+    and $\mu_{dg}$ is computed after the offset is removed.
 - **W5.** The clamp (P12): on an input built so that the fitted slope is
   negative (squared residuals larger at high counts), `phi` is 0, the
   weights are constant and finite.
@@ -1178,6 +1271,13 @@ on `n - q` degrees of freedom.
     variances whose $e$ is just above and just below zero and asserts
     the two outputs agree to 1e-4 relative (`[invariant]`). M2c is new,
     and it is the test that would catch a sign error in either branch.
+  - `[[kevin: Let's go with your recommendation: " It asserts x>0 and its
+    own convergence."]]`
+  - ✅ RESOLVED (M2, through Q7, pass 2): the helper asserts one finite,
+    strictly positive number and stops if its Newton steps do not
+    converge; M2a to M2c stand. Cost: neither error is reachable from
+    `.moderate_variance()` as written, so M2b tests the helper directly
+    and no test reaches them through the exported function.
 - **M3.** With a flat trend (every gene the same level, the spline forced to
   a constant), the moderated variances equal `limma::squeezeVar()`'s
   (`var.post`) and the prior degrees of freedom agree (A11).
@@ -1259,6 +1359,11 @@ changed; below a stated gene count there is no centring.
   - Changed by A5 (no list on the object): the shift and the method are
     in the *worker's* return value only, and C2 is asserted there. Whether
     they also go on the object is Q2.
+  - ✅ RESOLVED (C2, through Q2, pass 2): they go on the object, and C2
+    is asserted there too: `log2fc_vec + param$log2fc_shift` equals the
+    worker's uncentred coefficient over `log(2)` for every analysed
+    gene, and `param$log2fc_null_method` equals the worker's. With no
+    centring (C3) the shift is exactly `0` and the method is `"none"`.
 - **C3. [DECISION]** Fewer genes than `multtest()` can fit a null to (it
   falls back with a warning under about 40). Options: (a) centre with the
   fallback's estimate and let the warning through; (b) no centring below a
@@ -1316,12 +1421,30 @@ changed; below a stated gene count there is no centring.
     14% of 200-gene cohorts uncentred while their neighbours are
     centred, on the strength of a `locfdr` spline warning that says
     nothing about the mean.
-  - **Tests.** C3a: at one gene under the count, the shift is exactly 0,
-    the warning names the gene count and the threshold, and the pair
-    equals the worker's uncentred pair. C3b: at the count, the shift
-    equals `multtest()`'s `null_mean` times the median SE (C1). C3c: the
-    count is of analysed genes: a cohort over the count in columns and
-    under it after all-zero genes are removed is not centred.
+  - `[[kevin: Let's use the recommendation, having different behaviors at
+    number of genes 10 and 50 as you've stated.]]`
+  - ✅ RESOLVED (C3 in full, through Q3, pass 2): the count is 50
+    analysed genes, one internal constant, and the function behaves as
+    the five rows of the table under Q3 say. I have read "as you've
+    stated" as the whole table, its last row included (at 50 genes or
+    more, a null fit that returns no finite estimate gives no centring
+    and a warning, in place of `multtest()`'s error). Costs: (i) three
+    regimes and two boundaries, each with a test (9 and 10 genes for P6;
+    49 and 50 here); (ii) a cohort of 10 to 49 analysed genes gets an
+    uncentred fold change, so a depth difference between its arms that
+    the library missed stays in every gene's logFC (W4's table, the arm
+    row), and the warning is the user's notice of it, with
+    `param$log2fc_null_method = "none"` the record (Q2); (iii) 50 is a
+    judgment and is written in one place, so changing it is one line.
+  - **Tests.** C3a: at 49 analysed genes the shift is exactly 0,
+    `multtest()` is not called, the warning names the gene count and the
+    threshold of 50, and the pair equals the worker's uncentred pair.
+    C3b: at 50 the shift equals `multtest()`'s `null_mean` times the
+    median SE (C1). C3c: the count is of analysed genes: a cohort of 55
+    columns of which 10 are all-zero is not centred. C3d (new, the last
+    row): with `multtest()` mocked to stop
+    (`testthat::local_mocked_bindings()`), 60 genes give shift 0, method
+    `"none"`, one warning, and the uncentred pair.
 - **C4. [?]** The median of the SE over which genes: the rule file takes
   `stats::median(se_vec)` over all genes, the non-finite included (so one
   `NaN` SE makes the shift `NA` for every gene), while the null is fitted to
@@ -1351,6 +1474,15 @@ changed; below a stated gene count there is no centring.
     P1 and M6 say in the answers you gave; if you meant a number (for
     example `logFC = 0` with a large SE), that is a different contract
     and P1's test changes. Q4.
+  - `[[kevin: Let's go with your recommendation: "NA_real_ in both
+    vectors, and so NA in the logFC and logFC_se columns of
+    report_results()"]]`
+  - ✅ RESOLVED (C4's reading, through Q4, pass 2): the value written
+    after the modelling is `NA_real_` in both vectors. Costs: a user's
+    `mean()` or `median()` over either column needs `na.rm = TRUE`, and
+    the roxygen of `report_results()` says which genes are `NA` and why
+    (no count among the tested donors; a non-finite variance); R8
+    already asserts that the two vectors are `NA` for the same genes.
   - **Test.** C4a: appending an all-zero gene, and separately handing
     the centring helper one gene with `se = NaN`, leaves the shift
     finite and identical to the shift without that gene, and the other
@@ -1392,6 +1524,60 @@ changed; below a stated gene count there is no centring.
     are *meant* to differ (P1 to P3, G4, C3, C4). And the library handed
     to the rule file is the port's own (L1), so R1 holds at any library
     setting.
+  - `[[kevin: Let's actually use "(b) skip R1 under R CMD check" because
+    there's no guarantee that the implementation in autoresearch_lfcse is
+    correct.]]`
+  - ✅ RESOLVED (R1, through Q9, pass 2): (b), against my recommendation.
+    No copy of the rule file goes under `tests/`. R1 reads it where it
+    is, `autoresearch_lfcse/notes/RULE_nov11_claude.R`, found from the
+    test directory with `testthat::test_path("..", "..", ...)`, and
+    skips when the file is absent. Costs and consequences:
+    - Under `R CMD check`, on CRAN and on this machine alike, the
+      tarball has no `autoresearch_lfcse/`, so R1, R2 and W1 (which
+      re-runs the rule file's body line by line) are skips there. They
+      run under `devtools::test()` from a clone. The skip count of each
+      mode is reported with the suite's result; in a clone with `limma`
+      installed it stays 0.
+    - Your reason changes what R1 *is*. The rule file is the
+      implementation the four banks and the two split-half studies
+      scored, so R1 shows that the port is the rule that was studied; it
+      is not evidence that either is correct. The correctness of the
+      port rests on the oracles that do not read the rule file: S1 and
+      L2, L3 (donor sums against a loop and against the posterior's
+      library), W2 (`stats::lm.wfit()`), W3 and W7 (`stats::t.test()`,
+      `stats::var()`), M1 (`stats::uniroot()`), M3 (`limma`), C1
+      (`multtest()` called in the test), R3, R5 and C6 (the generating
+      truth). All of those run under `R CMD check` except M3 without
+      `limma`.
+    - If R1 or W1 fails while those pass, the disagreement is a finding
+      about the rule file, and so about the studies; it is reported to
+      you, and the port is not changed to match the rule file.
+    - The trended moderation (step 7 with a non-flat trend) has no
+      oracle other than the rule file (M3's cost in pass 1), so under
+      `R CMD check` it is covered by the invariants M5, M7 and M8 and
+      the continuity test M2c only.
+  - **What R1 is for, asked by Kevin after pass 2.** There are two
+    implementations of one estimator: the rule file (`report_lfc_se()`,
+    190 lines of research code, whose numbers are what the four banks
+    and the two split-half studies scored) and the port in `R/`
+    (rewritten: sparse donor sums, a library summed in blocks, helpers,
+    guards). R1 asks one question, *is the port the same function as
+    the rule file on the inputs the rule file accepts*: fit a small
+    cohort, call the port's worker, call `report_lfc_se()` on a view of
+    the same object carrying the port's unfloored library, and require
+    the two `log2fc` and the two `se` vectors to agree gene by gene to
+    1e-8. It catches a transcription error (weights transposed, `n`
+    for `n - q`, natural log for log2, a spline argument dropped, the
+    median SE taken over the wrong genes). It cannot catch an error the
+    two share, and it says nothing on the inputs where they are meant
+    to differ. R2 is R1 over a grid of cohorts; W1 is R1 on the
+    intermediate values, to say at which step a disagreement starts.
+    Q9 decided only where the reference file is read from, and so
+    whether these three run on CRAN's machines.
+  - ✅ CONFIRMED (Q9), after the explanation: `[[kevin: Let's keep
+    (b).]]` Kept knowing that (a) and (b) compare against the same rule
+    file and differ only in whether R1, R2 and W1 run on CRAN's
+    machines.
 - **R2.** R1 over a grid, not at one setting: `k` in {2, 5}, with and
   without donor covariates, with a cell-level covariate, balanced and 3:9
   arms, 6 and 20 donors (pitfall *equivalence at the defaults only*).
@@ -1453,8 +1639,13 @@ changed; below a stated gene count there is no centring.
 - **X1.** `eSVD(bool_diet = FALSE)` and `eSVD(bool_diet = TRUE)` return the
   same `log2fc_vec` and `log2fc_se_vec` (A3; there is no `log2fc_list`
   after A5), and the port adds exactly those two elements to the object
-  (plus the four `param` entries if Q2 is taken) and nothing else.
-  **Oracle:** `[invariant]` two paths, to 1e-8; `setdiff(names())`.
+  and exactly four entries to `param` (`log2fc_shift`,
+  `log2fc_null_method`, `log2fc_design_kept`, `log2fc_design_dropped`;
+  Q2, taken in pass 2), identical on the two paths, and nothing else.
+  `log2fc_design_dropped` is `character(0)`, not `NULL`, when nothing was
+  dropped, so the entry exists on every object.
+  **Oracle:** `[invariant]` two paths, to 1e-8; `setdiff(names())` on the
+  object and on `param`.
 - **X2.** `eSVD()`'s stored pair equals the exported function called on the
   non-diet object afterwards, and equals it called on the diet object with
   `seurat_obj` (A4).
@@ -1486,12 +1677,19 @@ changed; below a stated gene count there is no centring.
     can, a recomputed posterior and the stored fold change would use
     different libraries; Phase 3 reads its arguments and, if they
     include either boolean, that becomes a finding.
+  - Added by Q2 (pass 2): `recompute_pvalue()` replays `param`, so the
+    test also asserts that the four `log2fc_` entries are identical
+    before and after, and that their presence does not change what
+    `recompute_pvalue()` returns (the replay must not read them as
+    arguments of a step).
 - **X6.** A rerun of the test step on a changed cohort refreshes
   `param$test_case_individuals` and `test_control_individuals` (the part of
   the deleted T-LFC-19 that was not about the fold change), and the port
   called afterwards uses the new cohort.
   **Oracle:** `[invariant]`; the fold change equals that of an object built
-  on the changed cohort from the start.
+  on the changed cohort from the start. After Q2: a second call of the
+  port overwrites its four `param` entries (a rerun that drops a
+  different covariate leaves no stale name in `log2fc_design_dropped`).
 - **X7.** The stepwise pipeline of the vignette (`initialize_esvd()` to
   `compute_pvalue()`, then the port) gives the same pair as `eSVD()` on the
   same input and settings.
@@ -1501,22 +1699,75 @@ changed; below a stated gene count there is no centring.
   run, or derive the arms from `case_control` and `individual`. Recommend
   stop.
   **Oracle:** `expect_error(regexp = )`.
+  - `[[kevin: (X8) Let's go with your recommendation: "Stop with a message
+    naming compute_test_statistic()"]]`
+  - ✅ RESOLVED (X8, through Q8, pass 2): when either
+    `param$test_case_individuals` or `param$test_control_individuals` is
+    absent, the port stops and the message names
+    `compute_test_statistic()` as the step to run first. The arms are
+    never derived from `case_control` and `individual`. Costs: the
+    recorded vectors are the one definition of the cohort (A8), which is
+    what gives Q10's check something to compare the cells against;
+    inside `eSVD()` the error is unreachable, since the port runs after
+    the test step on both paths (A3), so the test builds the object
+    stepwise and stops before the test step.
 - **X9.** Every level of `verbose` (0, 1, 2) runs and prints through
   `print()` only at levels above 0.
   **Oracle:** `expect_silent()` at 0; `expect_output()` at 1.
-- **X10.** Save and reload: the pair survives `saveRDS()` / `readRDS()` and
+- **X10.** Save and reload: the pair and the four `param` entries (Q2)
+  survive `saveRDS()` / `readRDS()` and
   the port gives the same answer on the reloaded non-diet object.
   **Oracle:** `[invariant]`.
 - **X11.** (New, from the standing instruction and A6.) No Wald quantity
   is stored or reported. After `eSVD()` on both paths and after
   `compute_log_fold_change()`: the object's new elements are the two
-  vectors only (X1); `report_results()` returns exactly the columns it
+  vectors only and `param`'s new entries are the four of Q2 only (X1),
+  none of them a test statistic, a degrees of freedom or a p-value;
+  `report_results()` returns exactly the columns it
   returns today; `pvalue`, `pvalue_adj` and `log10pvalue` are identical
   before and after the port is called on an object; and no element name
   of the object or of `param`, and no column of the report, matches
   `wald` or `logFC_p` (case-insensitive).
   **Oracle:** `[invariant]`. Teeth: the test fails if a `logFC_pvalue`
   column is added.
+- **X12.** (New, from Q11, pass 2.) `[[kevin: Let's go with your
+  recommendation: "Recommend: the two conditions that depend only on the
+  input, fewer than 10 non-zero genes (P6) and no residual degrees of
+  freedom in the donor design (P7), are checked at the top of eSVD(),
+  beside the existing cohort check, so they fail in the first second"]]`
+  - ✅ RESOLVED (Q11): `eSVD()` checks P6 and P7 before any fitting; the
+    two stops that depend on the fit (P10, W6) stay errors raised by the
+    port, and `eSVD()` wraps the port in no `tryCatch()`. What it costs
+    and how it is built:
+    - *One predicate per definition.* The up-front check and the port
+      call the same two unexported helpers (the count of analysed genes
+      of P1; the donor design of §4 with G4's tolerance), so the cohort
+      refused in the first second is exactly the cohort the port would
+      refuse after the fit. P7 needs the covariate matrix, so the check
+      sits after `.prepare_esvd_covariates()`, which is still before
+      `initialize_esvd()`.
+    - The port keeps both checks: the stepwise pipeline and a direct
+      call of `compute_log_fold_change()` do not pass through `eSVD()`.
+    - G4's warning (a dropped covariate) is raised once, by the port,
+      where the `param` entries are written; the up-front call builds
+      the design without warning. Confirmed: `[[kevin: Q11: Yes, this
+      is good.]]`
+    - `eSVD()` now refuses, up front, a cohort it fits today: fewer
+      than 10 non-zero genes, or as many design columns as donors. Such
+      a cohort used to get a p-value and no fold change; from 1.3.0 it
+      gets an error. `NEWS.md` says so.
+    - The other input-only stops are already up front and need nothing
+      new: the cohort check (P8), and a donor whose cells are in both
+      arms, which `eSVD()` refuses by name before the fit (so Q10's
+      error cannot be the one that discards a fit).
+  - **Tests.** X12a: `eSVD()` on a 9-gene cohort stops with the P6
+    message; X12b: `eSVD()` on 4 donors with two donor covariates stops
+    with the P7 message, naming the donors and the rank. Both with
+    `initialize_esvd()` mocked to stop with another message
+    (`testthat::local_mocked_bindings()`), so the test fails if the
+    check runs after the fit has started. X12c: the worker on the same
+    two inputs raises the same two messages.
+    **Oracle:** `expect_error(regexp = )`.
 
 ## §10 — Invariances
 
@@ -1591,12 +1842,12 @@ One row per entry of `references/pitfalls.md`, in file order (99 bullets and
 | Characterization numbers computed against a fixture later found wrong are wrong | No characterization numbers are planned; every expected value is recomputed in the test |
 | Never calls the package | Phase 3 re-read of each body; W2, W3, M1 call the port's helper and an external function |
 | The name promises what the body does not check | Phase 3 re-read |
-| A branch that asserts nothing | S6, G6, W6, X8 assert the message with `regexp =` |
+| A branch that asserts nothing | S6, G6, W6, X8, X12 assert the message with `regexp =` |
 | A tautology | Phase 3 re-read; R1 compares two implementations, not one with itself |
 | A local helper shadowing the package function | R1 sources the rule file into `new.env()`, never the test's global environment (the rule file defines `.donor_design()` and `.moderate_variance()` under the names the port may use) |
 | Pinning the bug | No `[snapshot]` bullets in this plan; P1 to P11 are decided before a test is written |
 | An impossible assertion | I4, I1, R9 use 1e-8, the measured size being 2e-11 |
-| A skip counted as a pass | R1 (the rule file's location), A11 (`limma`); the suite is run with `NOT_CRAN=true` and the skip count reported |
+| A skip counted as a pass | R1, R2 and W1 skip under `R CMD check` by decision (Q9: the rule file is not in the tarball), and M3 and half of W2 without `limma` (A11); the suite is run with `NOT_CRAN=true` from a clone, where all of them run, and the skip count of each mode is reported |
 | Signed cancellation | Every comparison is `expect_equal()` element-wise; C5 asserts the median and also the per-gene SE equality |
 | An absolute tolerance on a small quantity | Relative tolerances throughout (SEs are 0.05 to 3) |
 | Equivalence at the defaults only | R2, X1 over `bool_diet` and `k` |
@@ -1619,7 +1870,7 @@ One row per entry of `references/pitfalls.md`, in file order (99 bullets and
 | Rank deficiency warned about and then used | G4, P13: the dependent column is dropped and named, and the fit is on the reduced design (G4a asserts equality with the hand-reduced fit) |
 | A type that depends on the data | R8, P9: the return is two named numeric vectors whatever the input; one gene, or all genes `NA`, included |
 | A dependency's return object indexed by position | C1: `multtest()`'s list is read by name; M-series: `stats::predict(spline)$y` by name |
-| A failed step that looks converged | M2: `.trigamma_inverse()` runs 50 Newton steps and returns its last value with no signal if it did not converge, and returns -107.6 for an input of -1; M2's suggestion makes both an error (Q7) |
+| A failed step that looks converged | M2: `.trigamma_inverse()` runs 50 Newton steps and returns its last value with no signal if it did not converge, and returns -107.6 for an input of -1; M2's suggestion, taken in pass 2 (Q7), makes both an error |
 | A warning raised from inside compiled code | Does not apply: the port is R only |
 | Two implementations with different defaults | X1, X7 |
 | A branch that has never executed | M4, W5, X9, the diet branch of A4 |
@@ -1772,11 +2023,9 @@ One row per entry of `references/pitfalls.md`, in file order (99 bullets and
 ## Suggested sequencing
 
 1. Done in pass 1: §1 (A1 to A11), the P decisions, R4 and C4.
-2. Pass 2: answer Q2 to Q11 of § Open questions. Q3 (the centring
-   count) and Q2 (the `param` entries) block the most tests; Q5 (the
-   tolerance) blocks G4; Q11 decides what `eSVD()` checks up front; the
-   rest are confirmations of a reading or a recommendation.
-3. Phase 3, cheap first: §2 and §3 (oracles by loop), §6 (`uniroot`,
+2. Done in pass 2: Q2 to Q11. No question is open. Next: Kevin says
+   which IDs to implement.
+3. Phase 3, in a fresh session, cheap first: §2 and §3 (oracles by loop), §6 (`uniroot`,
    `limma`), §5 (`lm.wfit`, `t.test`), then R1 and R2, then §10, then §9.
 4. Phase 4 builds the function to the red set; Phase 5 runs the regime rows.
 
@@ -1804,7 +2053,7 @@ The one-line version:
 | P1 | `NA` pair for a gene with no count; out of every pooled step | also out of the donor offsets |
 | P2 | All-zero genes not in the variance model | other genes' output independent of them |
 | P3 | Donor-level decided with a relative tolerance | tolerance `sqrt(.Machine$double.eps)`, donor value is the mean |
-| P4 | No check of cell-level arm agreement | G6 rewritten; reading in Q10 |
+| P4 | No check of cell-level arm agreement (**superseded in pass 2 by Q10: the check is made**) | G6 rewritten; reading in Q10 |
 | P5 | Sparse donor sums, counts never densified | S2, L3 |
 | P6 | Stop under 10 analysed genes | three regimes by gene count with C3 |
 | P7 | Stop when residual df under 1 | 1 and 2 df run, noisy, no warning |
@@ -1839,12 +2088,36 @@ The one-line version:
 | D3 | No refit across cohorts in the suite | |
 | D4 | ASD article rewritten in Phase 4 | needs the ASD refit |
 
-### Still open after pass 1
+### Resolved in pass 2 (2026-12-05)
 
-Q1 is settled and kept below for the record. Ten are open, Q2 to Q11.
-Each has a recommended answer; replying "Q*n*: yes" takes the
-recommendation. Q2, Q3 and Q4 carry the concrete recommendations asked
-for on 2026-12-05.
+Kevin's answers are in
+`additional_context/2026-12-05_test-plan-donor-wls_decisions_round2.txt`.
+Each is quoted verbatim under its question below and resolved, with its
+costs, at the bullet named in the last column.
+
+| ID | Decision | Took the recommendation? | Main consequence | Folded in at |
+|---|---|---|---|---|
+| Q2 | Four `param` entries: `log2fc_shift`, `log2fc_null_method`, `log2fc_design_kept`, `log2fc_design_dropped` | yes | the centring can be undone from the object; a rerun must overwrite all four | A5, C2, X1, X5, X6, X10 |
+| Q3 | Stop under 10 analysed genes; no centring from 10 to 49; centre from 50 | yes | 10 to 49 genes: uncentred fold change, with a warning | C3 |
+| Q4 | `NA_real_` in both vectors for a gene outside the analysed set | yes | `NA` in both columns of `report_results()` | C4 |
+| Q5 | Dependence tolerance 1e-2 on centred columns | yes | a kept column can still multiply the SE by up to 100, silently | G4, P13 |
+| Q6 | Donor-offset step ported unchanged | yes | two side effects left alone | W4 |
+| Q7 | `.trigamma_inverse()` asserts $x > 0$ and its convergence | yes | tested on the helper only | M2 |
+| Q8 | Called before the test step, the port stops naming `compute_test_statistic()` | yes | the recorded vectors are the one definition of the cohort | X8, A8 |
+| Q9 | R1 skipped under `R CMD check`; no copy of the rule file ships | **no** (I recommended the copy) | R1, R2 and W1 run from a clone only; R1 shows agreement with the studied rule, not correctness | R1, W1 |
+| Q10 | A tested donor whose cells disagree with its recorded arm is an error naming the donor | **no** (I recommended no check); supersedes P4 of pass 1 | G6 is an error again; fires only on a stale record | P4, A8, G6 |
+| Q11 | P6 and P7 are checked at the top of `eSVD()` | yes | `eSVD()` refuses up front two cohorts it fits today; new test X12 | X12, A3 |
+
+### Still open after pass 2
+
+None. The plan is ready for Phase 3 once Kevin says which IDs to
+implement.
+
+### The questions of pass 1, with their answers
+
+Q1 was settled in conversation on 2026-12-05; Q2 to Q11 were answered in
+pass 2. Each question is kept as it was asked, with its recommendation,
+and the answer follows it.
 
 - **Q1. The names of the two stored vectors (A5 against A9).** The two
   answers conflict. A5: `[[kevin: ... we can use also "Proposal:
@@ -1904,6 +2177,23 @@ for on 2026-12-05.
   on both `eSVD()` paths (X1) and survive `saveRDS()` (X10);
   `log2fc_design_dropped` is `character(0)`, not `NULL`, when nothing
   was dropped.
+  - `[[kevin: Yes, let's use the recommendation: recording log2fc_shift,
+    log2fc_null_method, log2fc_design_kept, and log2fc_design_dropped.]]`
+  - ✅ RESOLVED (Q2): the four entries, and none of the quantities listed
+    as left out. Costs:
+    - A second call of the port must overwrite all four (X6);
+      `recompute_pvalue()` replays `param` and must neither change them
+      nor read them as arguments of a step (X5).
+    - `log2fc_null_method` has a fourth value, `"none"`, which
+      `multtest()` never returns: it marks no centring, whether from
+      fewer than 50 analysed genes or from a null fit with no finite
+      estimate (Q3's table, rows 2 and 5). The warning tells the two
+      apart; the object does not.
+    - `log2fc_design_kept` lists the covariate columns only (the
+      constant and the arm are always there), so it is `character(0)`
+      for a cohort with no donor-level covariate.
+    - X11 still holds: none of the four is a statistic, a degrees of
+      freedom or a p-value.
 - **Q3. The gene count for centring, which is C3's count: one number,
   not two.** `[[kevin, 2026-12-05: For C3, can you propose a concrete
   recommendation? ... For Q3 -- can this threshold also be used for
@@ -1933,6 +2223,10 @@ for on 2026-12-05.
   inside `eSVD()` (A3): an error from the null fit at that point would
   discard a finished fit over a centring constant (see Q11). It did not
   occur in 2,000 probe draws at 10 to 1000 genes.
+  - `[[kevin: Let's use the recommendation, having different behaviors at
+    number of genes 10 and 50 as you've stated.]]`
+  - ✅ RESOLVED (Q3): the table above is the contract, all five rows.
+    Costs and tests at C3.
 - **Q4. The "fallback value" for an `NA` gene (C4).** `[[kevin,
   2026-12-05: For Q4, what is your recommendation?]]`
   **Recommendation: `NA_real_` in both vectors**, and so `NA` in the
@@ -1960,6 +2254,10 @@ for on 2026-12-05.
   The alternative, if you want a number: `logFC = 0` with
   `logFC_se = NA`, which at least cannot be mistaken for a measured
   null. I would still choose `NA` for both.
+  - `[[kevin: Let's go with your recommendation: "NA_real_ in both
+    vectors, and so NA in the logFC and logFC_se columns of
+    report_results()"]]`
+  - ✅ RESOLVED (Q4). Costs at C4.
 - **Q11. (New, a consequence of A3.) An error raised by the port inside
   `eSVD()` discards the fit.** The port runs after the factorization,
   the nuisance step and the test, which take 40 to 80 minutes on the
@@ -1973,26 +2271,61 @@ for on 2026-12-05.
   port, warn, and return the fit with `NA` in both vectors; I recommend
   against it, because a `tryCatch()` that turns an error into `NA` is
   how a real bug gets shipped as missing data.
+  - `[[kevin: Let's go with your recommendation: "Recommend: the two
+    conditions that depend only on the input, fewer than 10 non-zero
+    genes (P6) and no residual degrees of freedom in the donor design
+    (P7), are checked at the top of eSVD(), beside the existing cohort
+    check, so they fail in the first second"]]`
+  - ✅ RESOLVED (Q11): as quoted; no `tryCatch()` around the port. Costs
+    and tests at X12.
 - **Q5. The tolerance of the design's dependence check (G4).**
   (a) 1e-7, numerical duplicates only; (b) 1e-2, a covariate is dropped
   when the earlier columns explain more than 99.99% of its variance.
   Recommend (b).
+  - `[[kevin: Let's go with your recommendation: "(b) 1e-2, a covariate is
+    dropped when the earlier columns explain more than 99.99% of its
+    variance"]]`
+  - ✅ RESOLVED (Q5): (b). Costs at G4.
 - **Q6. The donor-offset step (W4).** Port it unchanged, with tests W4a
   and W4b; the two side effects noted there are left alone. Recommend
   yes.
+  - `[[kevin: Let's go with your recommendation for W4: "Recommend
+    yes."]]`
+  - ✅ RESOLVED (Q6). At W4.
 - **Q7. `.trigamma_inverse()` outside its domain (M2).** It asserts
   $x > 0$ and its own convergence. Recommend yes.
+  - `[[kevin: Let's go with your recommendation: " It asserts x>0 and its
+    own convergence."]]`
+  - ✅ RESOLVED (Q7). At M2.
 - **Q8. The port called before the test step (X8, not answered in
   pass 1).** Stop with a message naming `compute_test_statistic()`, or
   derive the arms from `case_control` and `individual`. Recommend stop;
   A8 makes the recorded vectors the only source of the arms, and
   deriving them would be a second definition of the cohort.
+  - `[[kevin: (X8) Let's go with your recommendation: "Stop with a message
+    naming compute_test_statistic()"]]`
+  - ✅ RESOLVED (Q8). At X8.
 - **Q9. Where R1's reference lives (R1, not answered in pass 1).**
   (a) a frozen copy of the rule file under `tests/testthat/`, shipped in
   the tarball (about 190 lines of R); (b) skip R1 under `R CMD check`.
   Recommend (a).
+  - `[[kevin: Let's actually use "(b) skip R1 under R CMD check" because
+    there's no guarantee that the implementation in autoresearch_lfcse is
+    correct.]]`
+  - ✅ RESOLVED (Q9): (b), against the recommendation. Costs at R1; the
+    main one is that R1, R2 and W1 run from a clone only, and that R1 is
+    read as agreement with the studied rule and not as proof of
+    correctness.
 - **Q10. P4 read with A8.** Each donor's arm is the recorded vector it
   is in; no check that its cells' `case_control` entries agree; a
   disagreeing cell is summed into its donor silently. Recommend yes
   (this is my reading of the two answers together). The alternative is
   P4's original recommendation, an error naming the donor.
+  - `[[kevin: Actually, let's go with "The alternative is P4's original
+    recommendation, an error naming the donor.". I think this is safer,
+    and the check shouldn't take too much time.]]`
+  - ✅ RESOLVED (Q10): the alternative, against the recommendation, and in
+    place of the pass-1 answer to P4 (`[[kevin: We can stick with
+    "Current behaviour: no check. "]]`). This is not left as a conflict
+    between passes: Q10 put both answers side by side and this one
+    chooses between them. Costs at P4 and G6.

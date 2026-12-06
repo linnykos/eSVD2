@@ -1,0 +1,12 @@
+Responding to additional_context/test-plan_2026-12-04_donor-wls.md.
+
+* Q2: Yes, let's use the recommendation: recording log2fc_shift, log2fc_null_method, log2fc_design_kept, and log2fc_design_dropped.
+* Q3: Let's use the recommendation, having different behaviors at number of genes 10 and 50 as you've stated.
+* Q4: Let's go with your recommendation: "NA_real_ in both vectors, and so NA in the logFC and logFC_se columns of report_results()"
+* Q5: Let's go with your recommendation: "(b) 1e-2, a covariate is dropped when the earlier columns explain more than 99.99% of its variance"
+* Q6: Let's go with your recommendation for W4: "Recommend yes."
+* Q7: Let's go with your recommendation: " It asserts x>0 and its own convergence."
+* Q8: (X8) Let's go with your recommendation: "Stop with a message naming compute_test_statistic()"
+* Q9: Let's actually use "(b) skip R1 under R CMD check" because there's no guarantee that the implementation in autoresearch_lfcse is correct.
+* Q10: Actually, let's go with "The alternative is P4's original recommendation, an error naming the donor.". I think this is safer, and the check shouldn't take too much time.
+* Q11: Let's go with your recommendation: "Recommend: the two conditions that depend only on the input, fewer than 10 non-zero genes (P6) and no residual degrees of freedom in the donor design (P7), are checked at the top of eSVD(), beside the existing cohort check, so they fail in the first second"

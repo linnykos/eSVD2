@@ -30,18 +30,26 @@ Name the machine specifically enough that another collaborator can tell whether 
 
 ## Project Status (as of 2026-12-05)
 
-**The test plan of the port has had its first review pass (session 40).**
-Kevin's answers
-(`additional_context/2026-12-05_test-plan-donor-wls_decisions_round1.txt`)
-are folded into `additional_context/test-plan_2026-12-04_donor-wls.md`:
-36 items resolved in the pass, Q1 settled afterwards (the stored vectors
-are `log2fc_vec` and `log2fc_se_vec`; objects saved by 1.2.0 are of no
-concern), and 10 open as Q2 to Q11 in its § Open questions, each with a
-recommended answer. The plan now opens with the whole estimator in
-formulas as decided, and carries the explanations Kevin asked for (L7,
-G4, W4, M2). Still at the Phase 2 gate: no test and no source written.
-Its math no longer uses `\operatorname` (session 41, uncommitted; not yet
-viewed on GitHub).
+**The test plan of the port has had two review passes and has no open
+question (session 43).** Kevin's answers
+(`additional_context/2026-12-05_test-plan-donor-wls_decisions_round1.txt`
+and `..._round2.txt`) are folded into
+`additional_context/test-plan_2026-12-04_donor-wls.md`. Pass 2 settled Q2
+to Q11: four `param` entries beside the two vectors (`log2fc_shift`,
+`log2fc_null_method`, `log2fc_design_kept`, `log2fc_design_dropped`);
+stop under 10 analysed genes, no centring from 10 to 49, centring from
+50; `NA_real_` for an excluded gene; dependence tolerance 1e-2; the
+donor-offset step unchanged; `.trigamma_inverse()` asserts its domain;
+the port stops before the test step, naming `compute_test_statistic()`;
+the rule-file comparison (R1, R2, W1) is skipped under `R CMD check` and
+no copy of the rule file ships; a tested donor whose cells disagree with
+its recorded arm is an error (this replaces pass 1's "no check" on P4);
+`eSVD()` checks the gene count and the residual df before fitting (new
+test X12). The plan opens with the whole estimator in formulas as
+decided. Still at the Phase 2 gate, waiting only for Kevin to say which
+IDs to implement: no test and no source written.
+Its math no longer uses `\operatorname` (session 41, committed as
+`d48c9ef`).
 What pass 1 fixed: the function is `compute_log_fold_change()`, one
 `eSVD` method with an unexported worker, run inside `eSVD()` on both
 paths; it stores two vectors and nothing else; **no Wald p-value is
@@ -252,8 +260,20 @@ is labelled as the build machine's (session 28). The CI fix is untested until
 - **`qr()`'s default tolerance is what decides the donor design today**: a
   copy of the arm with noise of 1e-8 is dropped silently, one with noise
   of 1e-7 is kept and multiplies every SE by 6.7 million (SE ratio about
-  0.66 / noise). The plan proposes a sequential check on centred columns
-  that drops and warns (G4; the tolerance is Q5).
+  0.66 / noise). The port replaces it by a sequential check on centred
+  columns that drops and warns, at tolerance 1e-2 (G4).
+- **The cohort's arms are already checked where they are recorded**:
+  `eSVD()` (by name) and `compute_test_statistic.eSVD()` (a bare
+  `stopifnot()`) refuse a donor whose cells are in both arms, so the
+  port's arm-agreement error (Q10) can fire only on a record gone stale
+  after the test step. `compute_test_per_gene()` records the posterior
+  settings and the test individuals in `param`, so the diet path needs
+  no change for the port.
+- **After Q9 the rule file is not treated as a correctness oracle**
+  (Kevin: no guarantee it is correct). R1 shows the port is the rule the
+  studies scored; a disagreement while the independent oracles pass
+  (`lm.wfit()`, `t.test()`, `uniroot()`, `limma`) is reported as a
+  finding about the rule file, and the port is not bent to match.
 - **`multtest()` has no gene-count threshold.** Its fallback fires when
   `locfdr` errors or warns: on standard normal statistics in 70% of draws
   at 10 genes, 26% at 100, 14% at 200, 1% at 500. The null mean has SD
@@ -528,6 +548,14 @@ is labelled as the build machine's (session 28). The CI fix is untested until
 - **GitHub's Markdown math refuses `\operatorname`** ("The following
   macros are not allowed"). In a `.md` read on GitHub write named operators
   as `\mathrm{}`, with `\,` after a subscripted one.
+  The rule is now in the `writing-style` skill (*In Markdown read on
+  GitHub*), and `unit-testing`'s plan template points to it.
+- **GitHub's Markdown consumes the backslash of `\_` inside `$...$`**
+  before the math is typeset, so `\texttt{CC\_batch}` reaches MathJax
+  with a bare `_` in text mode ("'_' allowed only in math mode"). Keep
+  names with underscores out of the math: index by a letter and give the
+  name in backticks beside it. The rule is in the `writing-style` skill
+  beside the `\operatorname` one.
 - **Roxygen math is written as `\eqn{}` / `\deqn{}`, and the site renders it
   only because `_pkgdown.yml` sets `math-rendering: katex`.** Without that
   setting, pkgdown 2.2.1 prints the raw `\(...\)` / `$$...$$` delimiters.
@@ -830,28 +858,21 @@ is labelled as the build machine's (session 28). The CI fix is untested until
 
 **From the port (session 39):**
 
-00000A. **Answer Q2 to Q11 of
-        `additional_context/test-plan_2026-12-04_donor-wls.md`** (pass 2;
-        Kevin said he will answer in the file). Q2: four `param` entries
-        (`log2fc_shift`, `log2fc_null_method`, `log2fc_design_kept`,
-        `log2fc_design_dropped`) or nothing. Q3: the centring count, which
-        is C3's count (recommended 50; stop under 10, no centring from 10
-        to 49, centre with whatever `multtest()` returns from 50). Q4: an
-        excluded gene gets `NA` in both vectors (recommended, following
-        `.reinsert_genes()`: estimates `NA`, decision quantities neutral).
-        Q5: the dependence tolerance (recommended 1e-2). Q6, Q7: confirm
-        W4 and M2. Q8, Q9: X8 and R1's reference file, unanswered in
-        pass 1. Q10: P4 read with A8. Q11: check P6 and P7 at the top of
-        `eSVD()` so a port error does not discard a finished fit. Then say
-        which IDs to implement
-        (Phase 3, in a fresh session).
-00000A2. Phase 4 work that pass 1 added outside the new file: the
-        non-negative-count check in `initialize_esvd()` (D1), `limma` in
-        `Suggests` (A11), the documentation wording on posterior p-value
-        against Wald-like logFC and SE (D5), the ASD refit for the article
-        (D4), and a check that `compute_test_per_gene()` records
-        `posterior_bool_covariates_as_library` (needed by L1(b) on the
-        diet path; not yet traced).
+00000A. **Say which IDs of
+        `additional_context/test-plan_2026-12-04_donor-wls.md` to
+        implement** (no question is open after pass 2); Phase 3 then
+        starts in a fresh session. The three readings of pass 2 are confirmed
+        (Q3's table whole; Q10 covers a donor in both vectors; G4's
+        warning from the port only). Q9(b) was kept after the R1 explanation.
+00000A2. Phase 4 work outside the new file: the non-negative-count
+        check in `initialize_esvd()` (D1), `limma` in `Suggests` (A11),
+        the documentation wording on posterior p-value against Wald-like
+        logFC and SE (D5), the ASD refit for the article (D4), the
+        up-front P6 and P7 checks in `eSVD()` (Q11, X12; `NEWS.md` must
+        say that `eSVD()` now refuses under 10 non-zero genes and a donor
+        design with no residual df), and a check that
+        `recompute_pvalue()`'s replay of `param` ignores the four
+        `log2fc_` entries (X5).
 00000B. Review and commit the deletion on `kevin` (nothing is committed or
         pushed).
 00000C. `vignettes/articles/asd.Rmd` lost its standard-error section and

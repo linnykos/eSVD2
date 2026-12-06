@@ -1120,3 +1120,21 @@ would write first.
 ### [2026-12-05] (Session 41 — GitHub math rendering of the donor-wls test plan)
 - GitHub refused the plan's math with "The following macros are not allowed: operatorname"; all 11 `\operatorname{}` became `\mathrm{}`, with `\,` after the two subscripted medians to keep the operator spacing.
 - Every other macro in the file is ordinary LaTeX that GitHub is expected to accept; the rendering was not viewed on GitHub (uncommitted, not pushed).
+- The rule went into the skills repository under `writing-style` (not `r-style-guide`, which fires only on `.R` and `.Rmd`, where full MathJax accepts `\operatorname`), with a pointer from `unit-testing`'s plan template; the installed copies under `~/.claude/skills/` are the old ones until re-copied.
+
+### [2026-12-05] (Session 42 — second GitHub math error in the donor-wls test plan)
+- Kevin reported "'_' allowed only in math mode" in the L7 table; the cause is the two `\texttt{CC\_batch}` subscripts on line 752, the only `\_` in the file.
+- Resolved (same session, on Kevin's instruction): the line now indexes the column by a letter ($b$) and names `CC_batch` in backticks outside the math.
+- The rule went into `writing-style` in the skills repository (*In Markdown read on GitHub*); the rendering was not viewed on GitHub, and the installed copy under `~/.claude/skills/` is the old one until re-copied.
+
+### [2026-12-05] (Session 43 — second review pass of the `donor_wls` test plan)
+- Folded Kevin's round-2 answers (`additional_context/2026-12-05_test-plan-donor-wls_decisions_round2.txt`) into `additional_context/test-plan_2026-12-04_donor-wls.md`, each quoted verbatim under its question and resolved with its costs at the bullet it unblocks; no question is open.
+- Decision (Kevin): Q2 to Q8 and Q11 take the recommendation (four `param` entries; 10 and 50 analysed genes; `NA_real_`; tolerance 1e-2; W4 unchanged; `.trigamma_inverse()` asserts its domain; stop before the test step naming `compute_test_statistic()`; P6 and P7 checked at the top of `eSVD()`).
+- Decision (Kevin), against Claude's recommendation: Q9, R1 is skipped under `R CMD check` and no copy of the rule file ships, because the `autoresearch_lfcse` implementation is not guaranteed correct; consequence written into the plan: R1, R2 and W1 run from a clone only, and a disagreement with the rule file is a finding about the rule file.
+- Decision (Kevin), against Claude's recommendation and replacing his pass-1 answer to P4: Q10, a tested donor whose cells disagree with its recorded arm is an error naming the donor ("safer", and cheap); treated as a deliberate choice between the two quoted answers, not as a new conflict.
+- Finding (read from source): `eSVD()` and `compute_test_statistic.eSVD()` already refuse a donor in both arms, so Q10's error fires only on a record changed after the test step; `compute_test_per_gene()` already records the posterior booleans, which closes the "not yet traced" note of A3.
+- Claude's readings, flagged for Kevin: Q3's table taken whole (last row included); G4's warning raised by the port only, not by the up-front check; new test X12 mocks `initialize_esvd()` to prove the check precedes the fit.
+- Plan mode was not entered: the turn edited the plan document only; nothing in `R/` or `tests/` changed and nothing was committed.
+- Follow-up the same day. Decision (Kevin): the three readings are confirmed (Q3's table whole; Q10's error covers a donor in both recorded vectors; G4's warning from the port only).
+- Open: Kevin asked what R1 (Q9) is meant to test; explained in conversation and under R1 in the plan, with the point that Q9's two options compare against the same rule file and differ only in whether the comparison runs on CRAN; awaiting whether he keeps (b).
+- Resolved: Kevin keeps Q9(b) after the explanation (R1, R2 and W1 read the rule file in place and skip under `R CMD check`), knowing that both options compare against the same file and differ only in whether the comparison runs on CRAN.
