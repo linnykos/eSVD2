@@ -124,7 +124,12 @@ error. \code{0} disables the check. See
 \value{
 An \code{eSVD} object with elements \code{teststat_vec},
 \code{case_mean}, \code{control_mean}, \code{pvalue_list} (see
-\code{compute_pvalue}), \code{param}, \code{case_control},
+\code{compute_pvalue}), \code{log2fc_vec} and \code{log2fc_se_vec} (the
+log2 fold change and its standard error, see
+\code{compute_log_fold_change}; they are Wald-like and come from a
+regression of the individuals' log expression, while the p-value comes
+from the posterior, so their ratio is not the statistic behind the
+p-value), \code{param}, \code{case_control},
 \code{individual}, \code{latest_Fit} and the fit it names (an
 \code{eSVD_Fit} with \code{x_mat}, \code{y_mat}, \code{z_mat},
 \code{nuisance_vec} and the other per-gene vectors of
@@ -149,14 +154,19 @@ then freed), each of the three followed by
 \code{estimate_nuisance}, and then either the fused
 \code{compute_test_per_gene} (\code{bool_diet = TRUE}) or
 \code{compute_posterior}, \code{compute_test_statistic} and
-\code{compute_pvalue} in sequence.
+\code{compute_pvalue} in sequence, and last
+\code{compute_log_fold_change}.
 }
 \details{
 \strong{This function refuses inputs the model cannot handle}, rather than
 filtering them: a gene whose counts are all zero, an individual with fewer
 than \code{min_cells_per_individual} cells, or an arm with fewer than two
 individuals each produce an error naming the offending genes or
-individuals. The recommended entry point, \code{eSVD_helper}, applies the
+individuals. So do, before any fitting, the two inputs for which
+\code{compute_log_fold_change} cannot give a fold change: fewer than 10
+genes, and a cohort with no more individuals than the columns of the
+individual-level design (a constant, the case indicator and every
+covariate that is constant within an individual). The recommended entry point, \code{eSVD_helper}, applies the
 cohort filters and removes all-zero genes before calling this function,
 and reinserts the removed genes afterwards with a \code{gene_status}
 record. It does \emph{not} refuse an underpowered cohort (few cells or few

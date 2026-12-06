@@ -1,3 +1,73 @@
+# eSVD2 1.3.0
+
+## The log2 fold change and its standard error are computed again
+
+* **New function `compute_log_fold_change()`.** It adds `log2fc_vec` and
+  `log2fc_se_vec` to an `eSVD` object: for every gene, a covariate-adjusted
+  log2 fold change (case over control) and its standard error. Counts and
+  fitted library sizes are summed within each tested individual; the log of
+  (count sum plus one half) over the library sum is regressed, gene by
+  gene, on a constant, the case indicator and every covariate that is
+  constant within an individual, by weighted least squares with weights
+  from a variance model `tau^2 + phi / mu` pooled over genes; the residual
+  variance is moderated toward a trend in the gene's level (Smyth, 2004);
+  and the fold changes are centred on the empirical null that `multtest()`
+  fits to their ratios to the standard errors. The library is the one the
+  posterior used, except that it is not floored at `library_min`.
+  `eSVD()` and `eSVD_helper()` call the function at the end of both of
+  their routes; a stage-by-stage analysis calls it after
+  `compute_pvalue()`. `param` records `log2fc_shift`, `log2fc_null_method`,
+  `log2fc_design_kept` and `log2fc_design_dropped`.
+* **The pair and the p-value are two different estimators.** The p-value
+  is still the posterior-based one (Gamma-Poisson posterior, Welch
+  statistic on the individuals' posterior means). The fold change and its
+  standard error are Wald-like quantities from a regression of log
+  expression. `logFC / logFC_se` is not the statistic behind `pvalue`, the
+  two can disagree on a gene, and the package derives and stores no
+  p-value from the pair. The fold change estimates the difference between
+  the arms of the mean *log* expression of an individual, which is not the
+  log ratio of the arms' mean expression. The half count attenuates the
+  fold change of a gene with more than about 95% zeros.
+* `report_results()` fills `logFC` and `logFC_se` from the two vectors,
+  matched to the genes by name. They were `NA` placeholders in 1.2.0.
+  `recompute_pvalue()` leaves the pair as it is: the pair does not depend
+  on the nuisance rate or its cap.
+
+## Changes that can affect existing code
+
+* **`eSVD()` refuses two more inputs, before any fitting**, because
+  `compute_log_fold_change()` could not give a fold change for them after
+  the fit: fewer than 10 genes, and a cohort with no more individuals than
+  the columns of the individual-level design (a constant, the case
+  indicator, and each covariate that is constant within an individual and
+  not a combination of the others). Four individuals with two such
+  covariates ran in 1.2.0 and are an error now. `eSVD_helper()` passes the
+  error on.
+* **`eSVD()` on fewer than 50 genes warns** that the fold changes are
+  reported uncentred (`param$log2fc_shift` is 0 and
+  `param$log2fc_null_method` is `"none"`). Code that turns warnings into
+  errors stops on a toy data set that ran silently in 1.2.0.
+* **A donor-level covariate that is nearly a combination of the intercept,
+  the arm and the covariates before it is dropped from the fold change's
+  design with a warning** (it stays in the eSVD fit and in the library).
+  The fold change is then not adjusted for it.
+* **`initialize_esvd()` stops on a negative count**, with the number of
+  negative entries. Such input already stopped, inside `glmnet`, with a
+  message that did not say how many; code that matched the old message no
+  longer matches.
+* `compute_log_fold_change()` stops when the arms recorded by the test step
+  no longer agree with the object: a cell of a tested individual whose
+  `case_control` entry was changed, or a tested individual with no cell
+  left. Rerun `compute_test_statistic()` after editing either.
+* An object saved by 1.2.0 or by a development version may carry
+  `log2fc_vec` and `log2fc_se_vec` from the delta-method estimator that
+  1.2.0 removed. `report_results()` now reads those names, so it reports
+  the old numbers for such an object until `compute_log_fold_change()` is
+  run on it (with `seurat_obj` for an object that has no counts). No code
+  asks which version made an object.
+* 'limma' is suggested: two tests compare the variance moderation with
+  `limma::squeezeVar()` and skip without it.
+
 # eSVD2 1.2.0
 
 The first version intended for CRAN. Everything below is relative to

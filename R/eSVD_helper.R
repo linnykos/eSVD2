@@ -384,6 +384,8 @@ eSVD_helper <- function(batch_var_prefix, # a variable inside categorical_vars. 
   eSVD_obj$teststat_vec <- pad_vector(eSVD_obj$teststat_vec, fill = NA_real_)
   eSVD_obj$case_mean <- pad_vector(eSVD_obj$case_mean, fill = NA_real_)
   eSVD_obj$control_mean <- pad_vector(eSVD_obj$control_mean, fill = NA_real_)
+  eSVD_obj$log2fc_vec <- pad_vector(eSVD_obj$log2fc_vec, fill = NA_real_)
+  eSVD_obj$log2fc_se_vec <- pad_vector(eSVD_obj$log2fc_se_vec, fill = NA_real_)
 
   pvalue_list <- eSVD_obj$pvalue_list
   pvalue_list$df_vec <- pad_vector(pvalue_list$df_vec, fill = NA_real_)

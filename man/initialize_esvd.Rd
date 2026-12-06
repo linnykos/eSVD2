@@ -21,7 +21,10 @@ initialize_esvd(
 \arguments{
 \item{dat}{Dataset (either \code{matrix} or \code{dgCMatrix}) where the \eqn{n} rows represent cells
 and \eqn{p} columns represent genes.
-The rows and columns of the matrix should be named.}
+The rows and columns of the matrix should be named.
+The entries are counts: a negative entry is an error that
+gives the number of negative entries. This is the one place
+the package checks the sign; the later steps rely on it.}
 
 \item{covariates}{\code{matrix} object with \eqn{n} rows with the same rownames as \code{dat} where the columns
 represent the different covariates.

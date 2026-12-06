@@ -9,6 +9,9 @@
 #' @param dat                      Dataset (either \code{matrix} or \code{dgCMatrix}) where the \eqn{n} rows represent cells
 #'                                 and \eqn{p} columns represent genes.
 #'                                 The rows and columns of the matrix should be named.
+#'                                 The entries are counts: a negative entry is an error that
+#'                                 gives the number of negative entries. This is the one place
+#'                                 the package checks the sign; the later steps rely on it.
 #' @param covariates               \code{matrix} object with \eqn{n} rows with the same rownames as \code{dat} where the columns
 #'                                 represent the different covariates.
 #'                                 Notably, this should contain only numerical columns (i.e., all categorical
@@ -102,6 +105,19 @@ initialize_esvd <- function(dat,
   } else if(anyNA(dat@x)){
     dat@x[is.na(dat@x)] <- 0
     dat <- Matrix::drop0(dat)
+  }
+
+  # The most upstream step is where the sign is checked: glmnet would stop
+  # on a negative count too, but without saying how many there are, and
+  # nothing downstream checks again. `dat@x` keeps a `dgCMatrix` sparse.
+  if(is.matrix(dat)){
+    num_negative <- sum(dat < 0)
+  } else {
+    num_negative <- sum(dat@x < 0)
+  }
+  if(num_negative > 0){
+    stop("`dat` has ", num_negative, " negative entries; counts must be ",
+         "non-negative")
   }
 
   # An all-zero gene makes glmnet warn and return the wrong lambda's fit,

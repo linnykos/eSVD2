@@ -12,9 +12,11 @@ report_results(input_obj)
 \value{
 a data frame with one row per gene (in the order of
 \code{input_obj$teststat_vec}) and columns \code{genes}, \code{logFC}
-and \code{logFC_se} (placeholders for the log2 fold change and its
-standard error: both are \code{NA} for every gene in this version, which
-does not compute them),
+and \code{logFC_se} (the log2 fold change, case over control, and its
+standard error on the log2 scale: \code{input_obj$log2fc_vec} and
+\code{input_obj$log2fc_se_vec} of \code{compute_log_fold_change}, matched
+to the genes by name; both are \code{NA} for a gene that was not analysed
+and for every gene of an object on which that function was not run),
 \code{log10pvalue} (\eqn{-\log_{10}} of the two-sided p-value),
 \code{pvalue}, \code{pvalue_adj} (Benjamini-Hochberg) and
 \code{nuisance_status} (a factor: what \code{estimate_nuisance} did with
@@ -26,6 +28,14 @@ its rate, and that of a \code{failed} gene the floor. \code{pvalue}
 underflows to \code{0} for any gene with \code{log10pvalue} above about
 308, so genes should be ranked by \code{log10pvalue}, which keeps the
 distinction.
+
+\strong{The p-value columns and the fold-change columns are two different
+estimators.} \code{log10pvalue}, \code{pvalue} and \code{pvalue_adj} come
+from the Gamma-Poisson posterior and a Welch statistic on the
+individuals' posterior means. \code{logFC} and \code{logFC_se} are
+Wald-like, from a weighted regression of the individuals' log expression.
+\code{logFC / logFC_se} is therefore not the statistic behind
+\code{pvalue}, and the package derives no p-value from it.
 }
 \description{
 Report the DE results from eSVD
@@ -57,6 +67,8 @@ esvd_obj <- compute_posterior(input_obj = esvd_obj,
                               alpha_max = 2 * max(sim$obs_mat))
 esvd_obj <- compute_test_statistic(input_obj = esvd_obj)
 esvd_obj <- compute_pvalue(input_obj = esvd_obj)
+# 40 genes are fewer than the 50 needed to centre the fold changes
+esvd_obj <- suppressWarnings(compute_log_fold_change(input_obj = esvd_obj))
 result_df <- report_results(esvd_obj)
 utils::head(result_df[order(result_df$log10pvalue, decreasing = TRUE), ])
 }

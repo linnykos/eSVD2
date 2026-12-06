@@ -232,8 +232,20 @@ graphics::lines(
 )
 ```
 
-* **Step 7 (Reporting the results):**
-The function `eSVD2::report_results()` collects the results into a data frame with one row per gene. The columns `logFC` and `logFC_se` are placeholders for the log2 fold change and its standard error: this version of the package does not compute them, so both are `NA`.
+* **Step 7 (Computing the log fold changes):**
+The function `eSVD2::compute_log_fold_change()` adds a log2 fold change (case over control) and its standard error for every gene, as `eSVD_obj$log2fc_vec` and `eSVD_obj$log2fc_se_vec`. Both come from a weighted regression of each individual's log mean expression on the case indicator and the individual-level covariates.
+
+```{r}
+eSVD_obj <- eSVD2::compute_log_fold_change(input_obj = eSVD_obj)
+```
+
+Two things to keep in mind when reading the pair:
+
+1. The fold change and the p-value are two different estimators. The p-value of Step 6 comes from the Gamma-Poisson posterior and a Welch statistic on the individuals' posterior means, while the fold change and its standard error are Wald-like quantities from a regression. The ratio `log2fc_vec / log2fc_se_vec` is therefore not the statistic behind the p-value, and the package does not turn it into one.
+2. The fold change is a difference between the arms of the mean *log* expression of an individual. This is not the log of the ratio of the arms' mean expression; the two agree only when the individuals of the two arms vary equally on the log scale.
+
+* **Step 8 (Reporting the results):**
+The function `eSVD2::report_results()` collects the results into a data frame with one row per gene. The columns `logFC` and `logFC_se` are the log2 fold change and its standard error of Step 7, and the three p-value columns are those of Step 6.
 
 ```{r}
 result_df <- eSVD2::report_results(eSVD_obj)

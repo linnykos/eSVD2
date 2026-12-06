@@ -30,25 +30,37 @@ Name the machine specifically enough that another collaborator can tell whether 
 
 ## Project Status (as of 2026-12-05)
 
-**Phase 3 of the unit-testing workflow on the port is closed (session
-46, uncommitted); Phase 4, the port itself, has not started.** Kevin
-answered every finding F1 to F8 of
-`additional_context/red-set_2026-12-05_donor-wls.md` over two passes and
-the test edits they call for are made. 104 tests in four `_claude` files
-under `tests/testthat/` (`test_log_fold_change_helpers`,
-`test_compute_log_fold_change`, `test_log_fold_change_wiring`,
-`test_initialization`) and `helper-log-fold-change_claude.R`. Two
+**Phase 4 of the unit-testing workflow is done: the port of
+`donor_wls@esvd_nofloor` is in `R/` (session 47, uncommitted, branch
+`kevin`).** `R/compute_log_fold_change_claude.R` holds the exported
+`compute_log_fold_change()` (generic and `eSVD` method), the worker and
+its helpers; `eSVD()` calls it at the end of both routes and refuses, up
+front, under 10 genes and a donor design with no residual df;
+`eSVD_helper()` pads the pair, `recompute_pvalue()` subsets it,
+`report_results()` fills `logFC` and `logFC_se` by name, and
+`initialize_esvd()` stops on negative counts. Version 1.3.0, `limma` in
+`Suggests:`, a 1.3.0 section in `NEWS.md`, a new Step 7 in
+`vignettes/eSVD2.Rmd`. The 382 tests of the red set pass as written; two
+tests (V1, V2 in `test_log_fold_change_review_claude.R`) were added for
+two fixes that came out of `/code-review`. Suite: 32 files, 384 tests,
+2787 expectations, 0 failed, 0 skipped, 1 warning (T-ESVD-12).
+`R CMD check --as-cran` on `eSVD2_1.3.0.tar.gz`: `Status: 3 NOTEs` (new
+submission; top-level `figure`; HTML Tidy too old), the 1.2.0 baseline.
+Each of 25 fixes was removed alone in a scratch copy and is caught by a
+named test. The report, with the decisions V3 to V8 that wait for Kevin,
+is `additional_context/phase4_2026-12-05_donor-wls.md`. Not done: the ASD
+article (D4), the rendered `vignettes/eSVD2.html`, the pkgdown site,
+Phase 5.
+
+**The tests of the port (Phase 3, sessions 44 to 46, committed as
+`83a29c0`).** 104 tests in four `_claude` files under `tests/testthat/`
+with `helper-log-fold-change_claude.R`; the findings F1 to F8 and Kevin's
+answers are in `additional_context/red-set_2026-12-05_donor-wls.md`. Two
 existing test files were edited on his answers: `test_cohort_filter.R`
-(T-COH-11b keeps `Sex`, loses `Age`) and `helper-fixtures.R`
-(`.esvd_run()` and `.helper_run()` muffle the "uncentred" warning through
-`.muffle_uncentred_fold_change()`). On the working tree: 382 tests, the
-278 existing pass, D1a fails as intended, 102 skip until the port exists
-(`.skip_without_port()`), 1 passes. Against the trial port in a scratch
-copy: 382 of 382 pass, 0 skipped, 1 warning (T-ESVD-12 calls `eSVD()`
-directly on 20 genes). The trial port is kept, unreviewed, in
-`additional_context/2026-12-05_donor-wls-trial-port/`, now with F8's two
-guards. Nothing in `R/`, `DESCRIPTION` or `NAMESPACE` changed. Kevin is
-to read through the tests before Phase 4.
+(T-COH-11b keeps `Sex`, loses `Age`) and `helper-fixtures.R` (the
+"uncentred" muffler). The trial port of that phase is kept in
+`additional_context/2026-12-05_donor-wls-trial-port/` and is superseded
+by the file in `R/`.
 
 **The test plan of the port has had two review passes and has no open
 question (session 43).** Kevin's answers
@@ -78,17 +90,12 @@ fall-back is not ported; the library follows the recorded posterior
 settings (`.nuisance_library_idx()`), not "every column but the arm";
 all-zero genes get `NA` and stay out of every pooled step; version 1.3.0.
 
-**The port of `donor_wls@esvd_nofloor` into `R/` has started (session 39,
-uncommitted, on branch `kevin`, which is now the development branch).**
-`kevin` was fast-forwarded to `8838937` (the tip of
-`autoresearch_lfcse2/nov11-direct`; not pushed). The delta-method logFC/SE
-of 1.1.0 is deleted: `compute_log_fold_change()`, the stored `log2fc_vec`,
-`log2fc_se_vec`, `case_var`, `control_var`, and
-`test_compute_log_fold_change.R`. `report_results()` keeps `logFC` and
-`logFC_se` as `NA` placeholders. The suite is green (27 files, 278 tests,
-1672 expectations, 0 skips) and `R CMD check --as-cran` gives 0 errors, 0
-warnings, 3 NOTEs. The port itself is not written: the unit-testing
-workflow is stopped at its Phase 3 gate (see the first paragraph).
+**What the deletion of session 39 removed is back under the same names
+with another estimator.** The delta-method logFC/SE of 1.1.0 (and the
+stored `case_var`, `control_var`) was deleted then; `log2fc_vec` and
+`log2fc_se_vec` are now written by the port. An object saved by 1.2.0
+shows its old pair in `report_results()` until the port is run on it
+(decision Q1, accepted).
 
 
 **The Green cohort was split in half twice, a fourth bank was built, and
@@ -213,10 +220,12 @@ misleading comments, roxygen blocks and two message strings in `R/` and
 made both posterior paths and `eSVD()` refuse the same nonsensical settings
 through `.check_posterior_args()`. All three are committed as `b0dd8f2`.
 
-**No file in `R/` or `tests/testthat/` carries the `_claude` suffix any
-more** (session 21, uncommitted). Six drafted test files had the name of an
-older test file, so each was appended to it; the suite is now 28 files. The
-scripts and reports under `additional_context/` keep the suffix.
+**Files in `R/` and `tests/testthat/` that carry the `_claude` suffix
+and wait for Kevin's review and rename**: `R/compute_log_fold_change_claude.R`;
+`helper-log-fold-change_claude.R`, `test_log_fold_change_helpers_claude.R`,
+`test_compute_log_fold_change_claude.R`,
+`test_log_fold_change_wiring_claude.R`,
+`test_log_fold_change_review_claude.R` and `test_initialization_claude.R`.
 
 **The two ASD articles were rerun under 1.2.0 (session 22, uncommitted).**
 `asd.Rmd` now runs the cohort through `eSVD_helper()`, shows the fold change
@@ -321,7 +330,7 @@ is labelled as the build machine's (session 28). The CI fix is untested until
   `recompute_pvalue()` does.
 - **`devtools::document()` under roxygen2 8.1.1 rewrites `DESCRIPTION`**
   (`RoxygenNote: 7.3.3` becomes `Config/roxygen2/version: 8.1.1`); the
-  rewrite was reverted on 2026-12-04. `R CMD build` needs
+  rewrite is put back by hand after every `document()`. `R CMD build` needs
   `RSTUDIO_PANDOC` set to RStudio's `quarto/bin/tools` folder.
 
 - **`donor_wls` breaks on donors that are outliers on the log scale, and
@@ -873,22 +882,28 @@ is labelled as the build machine's (session 28). The CI fix is untested until
 
 ## Open Questions / Next Steps
 
-**The red set of the port is closed (2026-12-05); what it leaves:**
-- Kevin reads the 104 `_claude` tests. Three things in them go beyond
-  what he approved by ID and are his to strike: M9 also covers the two
-  other ways `stats::smooth.spline()` stops on tied levels (two levels
-  closer than 1e-6 of the interquartile range; an interquartile range of
-  zero); R10 (the worker's SE and uncentred fold change equal their
-  assembly from `.donor_wls()` and `.moderate_variance()`); the choice
-  of `Age` as the covariate T-COH-11b loses.
-- Phase 4 list: `limma` in `Suggests:`; the design's covariate columns
-  centred and scaled (F5); a roxygen sentence that W6 stops on exactly
-  zero constants only (F7); the two guards of F8 (the donor guard in the
-  method beside the check of the recorded arms and in the worker; the
-  gene-level guard in `.moderate_variance()`, counting levels as the
-  spline does, over the genes that enter the trend); T-ESVD-12's direct
-  `eSVD()` call warns "uncentred" (wrap it or leave it);
-  `R CMD check --as-cran`.
+**From Phase 4 of the port (decisions are written out in
+`additional_context/phase4_2026-12-05_donor-wls.md`):**
+- V3: whether `eSVD()` should catch an error of its last step (the fold
+  change) and return the fit with an `NA` pair and a warning, so that an
+  hour-long fit is not lost; recommended yes, in `eSVD()` only.
+- V4: `initialize_esvd(case_control_variable = NULL)` objects make the
+  port stop with a dimnames error (read from source, not reproduced);
+  recommended a stop with its own message.
+- V5: `.donor_wls()` stops inside `if()` when the slope of the variance
+  model is 0/0 (not reproduced); recommended its own message.
+- V6: no `@examples` on `compute_log_fold_change()`, and the 40-gene
+  examples of `eSVD()` and `eSVD_helper()` now warn "uncentred";
+  recommended an example and 60 genes.
+- V7: wrap T-ESVD-12's direct `eSVD()` call in
+  `.muffle_uncentred_fold_change()` or leave the warning.
+- V8: review `R/compute_log_fold_change_claude.R` and the six `_claude`
+  test files (V1 and V2 are Claude's additions), then rename and commit.
+- D4: rewrite the fold-change section of `vignettes/articles/asd.Rmd`
+  with the Velmeshev cohort refitted under 1.3.0 (it still calls the
+  columns placeholders); rebuild `vignettes/eSVD2.html` and the pkgdown
+  site, and add the new function to any reference index.
+- Phase 5 of the unit-testing workflow (the adversarial pass) on the port.
 - Tolerance rule for any new comparison of two runs of the port (F1):
   1e-8 on the uncentred fold change and everything upstream of the
   variance trend, 1e-4 relative on the SE, the shift and the centred
@@ -896,24 +911,7 @@ is labelled as the build machine's (session 28). The CI fix is untested until
 
 **From the port (session 39):**
 
-00000A. **Phase 4, the port itself**, in a fresh session, built to the
-        `_claude` tests without editing them (after Kevin has read the
-        tests).
-00000A2. Phase 4 work outside the new file: the non-negative-count
-        check in `initialize_esvd()` (D1), `limma` in `Suggests` (A11),
-        the documentation wording on posterior p-value against Wald-like
-        logFC and SE (D5), the ASD refit for the article (D4), the
-        up-front P6 and P7 checks in `eSVD()` (Q11, X12; `NEWS.md` must
-        say that `eSVD()` now refuses under 10 non-zero genes and a donor
-        design with no residual df), and a check that
-        `recompute_pvalue()`'s replay of `param` ignores the four
-        `log2fc_` entries (X5).
-00000B. Review and commit the deletion on `kevin` (nothing is committed or
-        pushed).
-00000C. `vignettes/articles/asd.Rmd` lost its standard-error section and
-        two figures, and its volcano chunks read an `NA` `logFC`; the
-        rendered `asd.html` and `eSVD2.html` are stale. Rewrite with the
-        port (plan item D4).
+
 00000D. A bank rebuilt with the current package gives `NA` for the
         `stored`, `null_rescaled` and `deshrunk` rules (they read the
         deleted vectors); saved 1.2.0 fits are unaffected.

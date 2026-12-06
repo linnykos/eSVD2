@@ -1170,3 +1170,14 @@ would write first.
 - Open: existing T-ESVD-12 calls `eSVD()` directly on 20 genes and will warn "uncentred" once the port is wired; left for Phase 4.
 - G6f cannot tell the method's donor guard from the worker's (either one stops with the donor's name); only removing both fails it.
 - Plan mode was not entered (the edits were the report's approved table); `/code-review` and `R CMD check` were not run, since no package code changed; nothing committed.
+
+### [2026-12-05] (Session 47 — Phase 4 of the `donor_wls` port: the function in `R/`)
+- Wrote `R/compute_log_fold_change_claude.R` and wired it into `eSVD()`, `eSVD_helper()`, `recompute_pvalue()`, `report_results()` and `initialize_esvd()`; version 1.3.0, `limma` suggested, `NEWS.md` 1.3.0, a Step 7 in `vignettes/eSVD2.Rmd`; report in `additional_context/phase4_2026-12-05_donor-wls.md`.
+- Result: 384 tests, 0 failed, 0 skipped, 1 warning (T-ESVD-12); `R CMD check --as-cran` gives `Status: 3 NOTEs`, the 1.2.0 baseline; 25 fixes removed one at a time in a scratch copy are each caught by a named test. No approved test was edited.
+- Decision (Claude, for Kevin to change): the arithmetic of the trial port was kept after reading it against the plan's formulas; the only change of substance is that the unweighted projection reuses one inverse Gram matrix, and a wrong one is caught by I4 to I7 and W1.
+- Finding (code review, fixed): the up-front design of Q11 ran before `initialize_esvd()`'s covariate check, so an `NA` covariate stopped `eSVD()` inside `if()`; `eSVD()` now makes that check first (test V1).
+- Finding (code review, fixed): M9's guard took the interquartile range of an empty vector when no gene has a positive variance and stopped inside its own `if()` (test V2).
+- Open: V3 to V8 of the report (a fold-change error at the end of `eSVD()` loses the fit; `case_control_variable = NULL` objects; the 0/0 slope; examples; T-ESVD-12; the rename).
+- Open: D4 (ASD article and refit), the rendered `eSVD2.html`, the pkgdown site and Phase 5 were not done.
+- Rationale: V1 and V2 went into a new `_claude` test file so that no test of the red set was touched; the M6 warning was reworded without a test because its pattern still matches.
+- Plan mode was entered and the plan approved before any edit; nothing committed.

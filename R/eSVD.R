@@ -7,13 +7,18 @@
 #' \code{estimate_nuisance}, and then either the fused
 #' \code{compute_test_per_gene} (\code{bool_diet = TRUE}) or
 #' \code{compute_posterior}, \code{compute_test_statistic} and
-#' \code{compute_pvalue} in sequence.
+#' \code{compute_pvalue} in sequence, and last
+#' \code{compute_log_fold_change}.
 #'
 #' \strong{This function refuses inputs the model cannot handle}, rather than
 #' filtering them: a gene whose counts are all zero, an individual with fewer
 #' than \code{min_cells_per_individual} cells, or an arm with fewer than two
 #' individuals each produce an error naming the offending genes or
-#' individuals. The recommended entry point, \code{eSVD_helper}, applies the
+#' individuals. So do, before any fitting, the two inputs for which
+#' \code{compute_log_fold_change} cannot give a fold change: fewer than 10
+#' genes, and a cohort with no more individuals than the columns of the
+#' individual-level design (a constant, the case indicator and every
+#' covariate that is constant within an individual). The recommended entry point, \code{eSVD_helper}, applies the
 #' cohort filters and removes all-zero genes before calling this function,
 #' and reinserts the removed genes afterwards with a \code{gene_status}
 #' record. It does \emph{not} refuse an underpowered cohort (few cells or few
@@ -95,7 +100,12 @@
 #'
 #' @returns An \code{eSVD} object with elements \code{teststat_vec},
 #' \code{case_mean}, \code{control_mean}, \code{pvalue_list} (see
-#' \code{compute_pvalue}), \code{param}, \code{case_control},
+#' \code{compute_pvalue}), \code{log2fc_vec} and \code{log2fc_se_vec} (the
+#' log2 fold change and its standard error, see
+#' \code{compute_log_fold_change}; they are Wald-like and come from a
+#' regression of the individuals' log expression, while the p-value comes
+#' from the posterior, so their ratio is not the statistic behind the
+#' p-value), \code{param}, \code{case_control},
 #' \code{individual}, \code{latest_Fit} and the fit it names (an
 #' \code{eSVD_Fit} with \code{x_mat}, \code{y_mat}, \code{z_mat},
 #' \code{nuisance_vec} and the other per-gene vectors of
@@ -264,6 +274,32 @@ eSVD <- function(batch_var_prefix, # a variable inside categorical_vars. Can be 
   case_control_variable <- input_list$case_control_variable
   covariates <- input_list$covariates
 
+  # `compute_log_fold_change()` runs last and refuses a cohort with fewer
+  # than 10 genes or with no residual degree of freedom in its donor-level
+  # design. Both depend on the input alone, so they are refused here, before
+  # a fit that takes an hour on a real cohort, with the same two checks.
+  # Every gene has a count (checked above) and every individual is tested.
+  .check_log2fc_gene_count(ncol(mat))
+  # `initialize_esvd()` makes this check too, but after the design below is
+  # built, and the design's comparisons would stop first on an NA with a
+  # message that names nothing.
+  if(anyNA(covariates) || any(!is.finite(covariates))){
+    stop("`covariates` contains NA or non-finite entries")
+  }
+  tested_vec <- c(as.character(case_individuals),
+                  as.character(control_individuals))
+  design_list <- .donor_design(
+    covariates = covariates,
+    individual_vec = input_list$individual_vec,
+    donor_vec = tested_vec,
+    arm_vec = rep(c(1, 0), times = c(length(case_individuals),
+                                     length(control_individuals))),
+    case_control_variable = case_control_variable,
+    bool_warn = FALSE
+  )
+  .check_log2fc_residual_df(num_donors = length(tested_vec),
+                            num_columns = ncol(design_list$design_mat))
+
   if(verbose > 0) print("Initialization")
   eSVD_obj <- initialize_esvd(dat = mat,
                               covariates = covariates,
@@ -412,6 +448,10 @@ eSVD <- function(batch_var_prefix, # a variable inside categorical_vars. Can be 
     eSVD_obj <- compute_pvalue(input_obj = eSVD_obj,
                                min_cells_per_individual = min_cells_per_individual)
   }
+
+  if(verbose > 0) print("Computing the log fold change")
+  eSVD_obj <- compute_log_fold_change(input_obj = eSVD_obj,
+                                      verbose = verbose - 1)
 
   if(verbose > 0) print("Finalizing")
   if(bool_diet){

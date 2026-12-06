@@ -385,7 +385,8 @@ recompute_pvalue <- function(input_obj,
     vec[gene_vec]
   }
 
-  for(element_name in c("teststat_vec", "case_mean", "control_mean")){
+  for(element_name in c("teststat_vec", "case_mean", "control_mean",
+                        "log2fc_vec", "log2fc_se_vec")){
     eSVD_obj[[element_name]] <- subset_vector(eSVD_obj[[element_name]])
   }
 
