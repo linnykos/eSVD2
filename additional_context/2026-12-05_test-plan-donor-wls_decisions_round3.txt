@@ -1,0 +1,10 @@
+Responding to additional_context/red-set_2026-12-05_donor-wls.md:
+
+* F1: Let's go with your recommendation: "(a) keep 1e-8 (or tighter) on everything upstream of the trend, and compare the SE, the shift and the centred fold change at 1e-4 relative wherever the two sides reach the spline with inputs that differ in rounding (I1, I2, I4, R1, R2, R9, P3, G4a, G4e)"
+* F2: Let's go with your recommendation: "(a) T-COH-11b's cohort is given a fifth donor or loses a covariate, keeping its intent"
+* F3: Let's go with your recommendation: "(a) the existing helpers .esvd_run() and .helper_run() muffle this warning as they already muffle the locfdr fallback, and the new tests assert it where it matters (C3a does)"
+* F4: Can you make it clear what the new test does? What am I confirming?
+* F5: To make sure I understand, can you explain what the new tests for this are doing?
+* F6: I didn't understand this. Can you explain what the new test is doing in a self-contained manner?
+* F7: Let's go with your recommendation: "(a) leave it, since no real cohort has this"
+* F8: Please add a guard to explicitly error in these secnarios: "a tested donor with no cell in individual_vec is an error", and "fewer than four distinct gene levels". Then, make sure there are tests that catch this. This can be done at the top-level of the eSVD function since I don't want to run eSVD in these scenarios.

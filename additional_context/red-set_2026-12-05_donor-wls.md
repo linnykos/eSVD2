@@ -9,6 +9,18 @@ needs an answer before Phase 4.
 
 R 4.5.1, testthat 3.3.2, `NOT_CRAN=true`, `devtools::test()` from the clone.
 
+**Review pass 1, 2026-12-05.** Kevin's answers to the findings are in
+`additional_context/2026-12-05_test-plan-donor-wls_decisions_round3.txt`
+and are folded into § Findings below, each quoted verbatim as
+`[[kevin: ...]]` beside a `✅ RESOLVED` line. F1, F2, F3 and F7 take the
+recommendation. F8 asks for two guards and their tests; neither can
+sit at the top of `eSVD()`, where the answer puts them, for reasons said
+there, and that placement waits for a yes. F4, F5 and F6
+asked for an explanation: those three bullets are rewritten in full and
+**F4 and F6 still wait for a yes or no**. Nothing in `tests/` or `R/` was
+changed in this pass; the edits the answers call for are listed in
+§ Edits owed to the tests.
+
 ## What was written
 
 | File (all new, all `_claude`) | Tests | Covers |
@@ -118,6 +130,19 @@ and 31 warnings in 19 existing tests, every one the port's "fewer than the
   (a). You wrote under I4 that a fixture showing more than 1e-6 "becomes a
   finding, not a relaxed test": this is that finding, and the tests are
   left at 1e-8 until you answer.
+  - `[[kevin: Let's go with your recommendation: "(a) keep 1e-8 (or
+    tighter) on everything upstream of the trend, and compare the SE, the
+    shift and the centred fold change at 1e-4 relative wherever the two
+    sides reach the spline with inputs that differ in rounding (I1, I2,
+    I4, R1, R2, R9, P3, G4a, G4e)"]]`
+  - ✅ RESOLVED (F1): in those nine tests the SE, the shift and the
+    centred fold change are compared at 1e-4 relative; the uncentred fold
+    change, the arm coefficient, its variance factor, the residual
+    variance and everything before them stay at 1e-8 or tighter. Cost: a
+    fault that moves the SE by less than 1e-4 relative and leaves the
+    residual variance alone is not caught by these nine; it can only sit
+    in `.moderate_variance()`, which M1 to M8 test on fixed inputs at
+    1e-8.
 - **F2. [DECISION]** The existing test T-COH-11b asserts that `eSVD()` runs
   on 4 donors with `Sex` and `Age` ("does not error merely for being
   underpowered"). That design has 4 columns for 4 donors, so decision Q11
@@ -126,6 +151,13 @@ and 31 warnings in 19 existing tests, every one the port's "fewer than the
   covariate, keeping its intent; (b) `eSVD()` fits such a cohort and
   returns `NA` for the pair with a warning, which is the alternative Q11
   rejected. Recommend (a). The test file is yours; I have not touched it.
+  - `[[kevin: Let's go with your recommendation: "(a) T-COH-11b's cohort
+    is given a fifth donor or loses a covariate, keeping its intent"]]`
+  - ✅ RESOLVED (F2): T-COH-11b is edited. The answer leaves open which
+    of the two; Claude's choice, yours to change: the cohort **loses a
+    covariate** and keeps its 4 donors, because the test's own comment
+    says "15 cells, 4 donors must stay possible". The design is then
+    intercept, arm and one covariate, with 1 residual degree of freedom.
 - **F3. [DECISION]** Every `eSVD()` run on fewer than 50 genes now warns
   that the fold changes are uncentred (decision C3). The suite's stock
   fixture has 20 genes, so 31 warnings appear in 19 existing tests
@@ -136,25 +168,158 @@ and 31 warnings in 19 existing tests, every one the port's "fewer than the
   new tests assert it where it matters (C3a does); (b) the stock fixture
   grows to 50 genes. Recommend (a). Either is an edit to
   `helper-fixtures.R`, an existing file.
-- **F4. Plan error in X6's oracle, corrected in the test.** The plan's
-  oracle for a rerun on a changed cohort is "an object built on the changed
-  cohort from the start". Such an object is refitted, so its coefficients
-  and library differ and the pairs cannot be equal. The test compares with
-  the worker called on the object's own matrices with the new arms, and
-  asserts that the four `param` entries are overwritten. Confirm.
-- **F5. The design's covariate columns must be centred and scaled.** G4e
-  (adding 1e6 to a covariate changes nothing) stopped the first trial port
-  with "system is computationally singular": the rule file solves the
-  normal equations on raw columns. The trial port stores each kept
-  covariate centred and scaled to unit norm, which changes neither the span
-  nor the fit, and G1 asserts the columns up to an affine map for that
-  reason. No decision needed unless you want the raw values in `D`.
-- **F6. M3 holds on average, not gene by gene.** Against
-  `limma::squeezeVar()` on a flat trend the prior degrees of freedom agree
-  (5.45 against 5.40) and the moderated variances agree to 5% on average
-  and for 95% of genes; the largest single difference is 10.5%, at the ends
-  of the spline. The test asserts the first two. Confirm that this is the
-  reading of "agreement to 5%" you want.
+  - `[[kevin: Let's go with your recommendation: "(a) the existing
+    helpers .esvd_run() and .helper_run() muffle this warning as they
+    already muffle the locfdr fallback, and the new tests assert it where
+    it matters (C3a does)"]]`
+  - ✅ RESOLVED (F3): the two helpers muffle the "uncentred" warning by
+    its message and no other warning. Cost: an existing test can no
+    longer notice this warning; C3a, C3b and C3c are the tests that do.
+- **F4. Plan error in X6's oracle, corrected in the test. Awaiting your
+  confirmation.**
+  - `[[kevin: Can you make it clear what the new test does? What am I
+    confirming?]]`
+  - **What X6 is for.** A user fits the model once and later changes who
+    is a case, by editing `case_control` in the object and calling
+    `compute_test_statistic()` again. No refit happens. X6 asks whether
+    `compute_log_fold_change()`, called after that, reports the fold
+    change of the *new* arms and leaves nothing of the old run behind.
+  - **What the test does, step by step.**
+    1. It takes the small fitted object (6 donors: `indiv_1` to `indiv_3`
+       controls, `indiv_4` to `indiv_6` cases) and runs the port on it.
+    2. In a copy it moves `indiv_3` to the case arm by editing the cells'
+       `case_control` entries, and plants two wrong values in `param`:
+       `log2fc_design_dropped <- "stale"` and `log2fc_shift <- 99`.
+    3. It reruns `compute_test_statistic()` and asserts that the recorded
+       arms are now 4 cases and 2 controls.
+    4. It runs the port again and asserts four things: the pair
+       (`log2fc_vec`, `log2fc_se_vec`) equals the reference of the next
+       bullet to 1e-10; the two planted values are gone, replaced by the
+       reference's; and the new fold changes differ from those of step 1
+       by more than 1e-3, so the test cannot pass on a port that ignored
+       the change.
+  - **The reference, and why it is not the plan's.** The plan wrote: the
+    pair equals that of "an object built on the changed cohort from the
+    start". Building such an object means running `eSVD()` again with
+    `indiv_3` as a case. The case-control column is a covariate of the
+    fit, so the refit gives other gene coefficients, hence another fitted
+    library, hence another fold change. The two pairs differ for a reason
+    that has nothing to do with the port, and a correct port fails the
+    plan's test. The test instead calls the worker
+    `.compute_log_fold_change()` directly on what is inside the edited
+    object (its counts, its covariates, its fitted coefficients) with the
+    new arms written out by hand, and asks the method to give the same
+    numbers.
+  - **What the test therefore proves, and what it does not.** It proves
+    the wiring: the method reads the arms as they are recorded *now* and
+    overwrites its `param` entries on a second call. It does not prove
+    that the worker's numbers are right, because both sides call the
+    worker; that is the business of R1, W1 and the tests of §2 to §7.
+  - **What you are confirming.** That X6's reference is "the worker on
+    the object's own matrices with the new arms" and not "a refit". The
+    one thing given up: no test says how far a post-hoc change of arms is
+    from a refit. I think none should, since the two are different
+    analyses and the package documents the first. Yes keeps the test as
+    written and corrects the sentence in the plan.
+- **F5. The design's covariate columns must be centred and scaled. No
+  decision needed.**
+  - `[[kevin: To make sure I understand, can you explain what the new
+    tests for this are doing?]]`
+  - **The object in question.** The donor-level design `D` has one row
+    per tested donor and the columns: constant, arm, then each kept
+    covariate (say `Age`). Every gene's log donor means are regressed on
+    `D`, and the reported fold change is the coefficient of the arm
+    column.
+  - **What went wrong.** The rule file, and the first trial port, put
+    the covariate into `D` as it comes, and solve the regression through
+    $(D^\top D)^{-1}$. When a covariate's values are huge next to their
+    spread (ages recorded as 1,000,060, 1,000,071, ...), the `Age` column
+    is almost a multiple of the constant column, $D^\top D$ cannot be
+    inverted in floating point, and R stops with "system is
+    computationally singular". The regression itself is perfectly well
+    posed; only the arithmetic fails.
+  - **The fix in the trial port.** Each kept covariate column is stored
+    as (value minus its mean over the tested donors), divided by the
+    column's norm. The new column is a combination of the old one and the
+    constant column, so the columns of `D` span the same space: fitted
+    values, residuals, the arm coefficient and its standard error are
+    unchanged. Only the coefficients of the constant and of the covariate
+    itself change, and neither is reported. `D` is not stored in the
+    object (only the names of the kept and dropped covariates are), so
+    nothing a user sees differs.
+  - **Test G4e, which found it.** A cohort of 16 donors and 60 genes
+    with `Age` is run through the worker; that is the reference. Then
+    twice more: once with `Age` multiplied by 1e6, once with 1e6 added to
+    `Age`. In both, the fitted gene coefficients are adjusted by hand so
+    that the fitted library is the same as before (the `Age` coefficient
+    divided by 1e6; the intercept lowered by 1e6 times the `Age`
+    coefficient). Only the unit or the origin of `Age` has changed, so
+    the test asserts that the same covariates are kept and dropped and
+    that the pair equals the reference (at 1e-6 today, 1e-4 after F1).
+    It is the plan's G4e, unchanged; it is "new" only as every test of
+    the port is.
+  - **Test G1, which the fix touched.** G1 builds a 6-donor design from
+    `Age`, `Sex`, a copy of a donor-level covariate with noise of 1e-12
+    inside donors, a covariate varying 1% inside donors and a cell-level
+    covariate, and asserts that the first three are kept, that `D` is
+    6 x 5, that column 1 is all ones and column 2 the arm. For each kept
+    covariate it asserts that the column is the donor's value *up to a
+    shift and a rescaling* (the column regressed on a constant and the
+    donor's value leaves residuals below 1e-8) and is not constant. Had
+    it asserted "the column equals the donor's value", the centred port
+    would fail it; this clause is the only place where a test was written
+    around the fix.
+  - **What is asked of you.** Nothing, unless you want `D` to hold the
+    raw values. That would need another way to solve the regression (a QR
+    decomposition), since G4e fails with raw columns and the normal
+    equations.
+- **F6. M3 holds on average, not gene by gene. Awaiting your
+  confirmation.**
+  - `[[kevin: I didn't understand this. Can you explain what the new test
+    is doing in a self-contained manner?]]`
+  - **The step under test.** After the weighted regression every gene
+    $g$ has a residual variance $s_g^2$ on `df` degrees of freedom. With
+    few donors $s_g^2$ is noisy, so `.moderate_variance()` pulls it
+    toward a prior value $s_{0,g}^2$:
+    $\tilde s_g^2 = (d_0\, s_{0,g}^2 + \mathrm{df}\, s_g^2) / (d_0 + \mathrm{df})$.
+    The prior value is read off a smooth curve (a spline) of
+    $\log s_g^2$ against the gene's expression level, and the prior
+    degrees of freedom $d_0$ say how hard to pull; both are estimated
+    from all genes. The SE that is reported uses $\tilde s_g^2$.
+  - **The outside reference.** `limma::squeezeVar(var, df)` does the same
+    thing with one difference: called this way it uses a single prior
+    value $s_0^2$ for every gene, no curve. So the two must agree in
+    exactly one situation: when the variances do not depend on the
+    expression level, where the right curve is a flat line. With a trend
+    they differ by design and M3 does not compare them (your answer under
+    M3 in the plan).
+  - **What the test does.** It draws 2,000 variances from `limma`'s own
+    model with known constants (`df` = 8, true $d_0$ = 6, true
+    $s_0^2$ = 0.5) and gives each gene an expression level drawn at
+    random, unrelated to its variance. It hands the variances and the
+    levels to `.moderate_variance()`, and the variances alone to
+    `limma::squeezeVar()`. It asserts three things:
+    1. the two estimates of $d_0$ agree to 5% (the trial port gives 5.45,
+       `limma` 5.40);
+    2. the moderated variances agree to 5% averaged over the genes;
+    3. more than 95% of the genes agree to 5% one by one.
+  - **Why not every gene.** The plan described the flat case as "the
+    spline forced to a constant". The function has no argument that
+    forces anything: it fits its spline to the data it is given, as it
+    will in use. On data with no trend the fitted curve is nearly flat
+    but not exactly, and it wanders most at the lowest and highest
+    expression levels, where few genes pin it down. A gene sitting there
+    gets a prior value a few percent off `limma`'s, and the largest
+    single disagreement is 10.5%. That is the estimator's ordinary noise
+    in the curve, not a fault.
+  - **What you are confirming.** Your answer under M3 was "agreement to
+    5%" without saying over which genes. Options: (a) as written, 5% on
+    average and for at least 95% of genes; (b) every gene, with the
+    tolerance widened to about 15% so the ends of the curve pass, which
+    is a weaker test of the bulk; (c) both, (a) plus a bound of 15% on
+    every gene. Recommend (c): it costs one line and catches a fault that
+    wrecks a few genes while leaving the average alone. The mutation
+    sweep's two sign errors in the moderation are caught by (a) already.
 - **F7. [DECISION]** W6 stops only when both variance constants are
   *exactly* zero. Log donor means that are constant up to rounding give
   residuals of 1e-16 and a `tau^2` of 1e-32, which is not zero: the weights
@@ -163,11 +328,54 @@ and 31 warnings in 19 existing tests, every one the port's "fewer than the
   below a relative tolerance of the variance of the log donor means.
   Recommend (a) with a sentence in the roxygen. The test covers the exact
   case only.
+  - `[[kevin: Let's go with your recommendation: "(a) leave it, since no
+    real cohort has this"]]`
+  - ✅ RESOLVED (F7): W6 stays as written and the roxygen of the port
+    says the stop is for exactly zero constants.
 - **F8.** Two guards the plan did not list are in the trial port and have
   tests only where noted: a tested donor with no cell in `individual_vec`
   is an error (no test; say if you want one), and fewer than four distinct
   gene levels still stops inside `smooth.spline()` at 10 or more genes (not
   guarded, not tested; unreachable with real counts).
+  - `[[kevin: Please add a guard to explicitly error in these secnarios:
+    "a tested donor with no cell in individual_vec is an error", and
+    "fewer than four distinct gene levels". Then, make sure there are
+    tests that catch this. This can be done at the top-level of the eSVD
+    function since I don't want to run eSVD in these scenarios.]]`
+  - ✅ RESOLVED (F8), in part: both become explicit errors of the port
+    with a message of their own, and each gets a test (below). **Neither
+    can be raised at the top of `eSVD()`, for two different reasons,
+    read from the source; this needs your yes.**
+    - *A tested donor with no cell cannot occur inside `eSVD()`.* There
+      the arms are computed from the cells themselves
+      (`unique(individual_vec[...])`, `R/eSVD.R:242`), so every tested
+      donor has a cell by construction, and the existing cohort check
+      already refuses one with fewer than 3. The case arises only when
+      `compute_log_fold_change()` is called on a finished object whose
+      recorded arms name a donor that is no longer among its cells (cells
+      removed after the test step). The guard therefore goes in the
+      method, before any computation, beside the check of the recorded
+      arms (G6); no fit is run or lost either way. Proposed test
+      **G6f**: remove every cell of one recorded donor from a fitted
+      object; the method stops with a message naming the donor. A second
+      expectation calls the worker with a donor absent from
+      `individual_vec`.
+    - *The gene levels do not exist before the fit.* A gene's level is
+      the mean over donors of its fitted log donor expression, which
+      divides by the fitted library, and the library comes out of the
+      fit. `eSVD()` cannot count distinct levels in its first second.
+      The guard therefore goes in `.moderate_variance()`, ahead of
+      `smooth.spline()`, with a message giving the number of distinct
+      levels found; a cohort that trips it has been fitted. Since the
+      case needs 10 or more genes of which all but three share one level
+      to the last bit, which real counts do not produce, I recommend
+      accepting that. Proposed test **M9**: `.moderate_variance()` on 12
+      genes with 3 distinct levels stops with the message; on 4 distinct
+      levels it returns.
+    - If you do want an up-front refusal for the second, the only
+      candidate is a proxy on the counts (fewer than four distinct count
+      columns among the non-zero genes), which is neither necessary nor
+      sufficient for the real condition. Recommend against.
 - **F9. For Phase 4, not decisions.** `limma` must go in `Suggests:` (A11)
   before `R CMD check` sees `limma::` in two tests. R1, R2 and W1 read the
   rule file through `test_path("..", "..", ...)` and skip under
@@ -175,6 +383,22 @@ and 31 warnings in 19 existing tests, every one the port's "fewer than the
   to resolve, which `load_all()` provides. `recompute_pvalue()` has no
   argument that changes the two library booleans (X5 asserts it), so the
   cost noted under X5 does not arise.
+
+## Edits owed to the tests
+
+Called for by review pass 1 and **not yet made**; they are made together
+once F4, F6 and the placement of F8 are answered, and the whole suite is
+then rerun on the working tree and against the trial port.
+
+| From | Edit | File |
+|---|---|---|
+| F1 | SE, shift and centred fold change at 1e-4 relative in I1, I2, I4, R1, R2, R9, P3, G4a, G4e; everything upstream unchanged | the three new test files |
+| F2 | T-COH-11b's cohort loses one covariate | `test_cohort_filter.R` (existing) |
+| F3 | `.esvd_run()` and `.helper_run()` muffle the "uncentred" warning | `helper-fixtures.R` (existing) |
+| F4 | none to the test if confirmed; X6's oracle sentence corrected in the plan | the plan |
+| F6 | none if (a); one expectation added if (c) | `test_log_fold_change_helpers_claude.R` |
+| F7 | none to the tests; a roxygen sentence in Phase 4 | |
+| F8 | new tests G6f and M9; the two guards are Phase 4 (the trial port has the first already) | the wiring and helpers files |
 
 ## Teeth
 

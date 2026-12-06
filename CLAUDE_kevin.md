@@ -44,9 +44,14 @@ interface the tests fix (helper names, arguments, return elements), nine
 findings F1 to F9, and a 35-fault mutation sweep in which every fault is
 caught. The trial port is kept, unreviewed, in
 `additional_context/2026-12-05_donor-wls-trial-port/`. Nothing in `R/`,
-`DESCRIPTION` or any existing test changed. Waiting for Kevin's answers to
-F1, F2, F3 and F7 and his confirmation of F4 and F6; Phase 4 starts in a
-fresh session.
+`DESCRIPTION` or any existing test changed. Kevin's answers to the
+findings (`additional_context/2026-12-05_test-plan-donor-wls_decisions_round3.txt`)
+are folded into the report (session 45): F1, F2, F3 and F7 take the
+recommendation; F8 asks for two explicit errors with tests; F4, F5 and F6
+asked for an explanation and are rewritten in full there. Still waiting
+for Kevin on F4, F6 and where F8's guards sit. The test edits the answers
+call for are listed in the report (§ Edits owed to the tests) and are not
+made yet; Phase 4 starts in a fresh session after them.
 
 **The test plan of the port has had two review passes and has no open
 question (session 43).** Kevin's answers
@@ -872,22 +877,28 @@ is labelled as the build machine's (session 28). The CI fix is untested until
 ## Open Questions / Next Steps
 
 **From the red set of the port (2026-12-05), to answer before Phase 4:**
-- F1: the SE is reproducible only to about 1e-5 relative, because
-  `stats::smooth.spline()`'s GCV choice moves with rounding noise (tighter
-  `control.spar` does not help; `multtest()` is symmetric to 4e-16). I4 and
-  one cell of R2 fail at the plan's 1e-8. Recommended: 1e-8 upstream of the
-  trend, 1e-4 on the SE, the shift and the centred fold change.
-- F2: existing test T-COH-11b (4 donors with `Sex` and `Age`) contradicts
-  the up-front residual-df check of Q11. Recommended: change its cohort.
-- F3: `eSVD()` on fewer than 50 genes warns "uncentred", 31 warnings in 19
-  existing tests on the 20-gene fixture. Recommended: `.esvd_run()` and
-  `.helper_run()` muffle it.
-- F7: W6 stops only on exactly zero variance constants. Recommended: leave.
-- To confirm: F4 (X6's oracle is the worker on the object's matrices, not a
-  refit) and F6 (M3's 5% holds on average and for 95% of genes; the largest
-  single difference is 10.5%).
+- F4, to confirm: X6's oracle is the worker called on the object's own
+  matrices with the new arms, not a refit (a refit changes the fitted
+  library, so a correct port would fail the plan's oracle).
+- F6, to choose: M3 against `limma::squeezeVar()` (a) 5% on average and
+  for 95% of genes, as written; (b) every gene at about 15%; (c) both.
+  Claude recommends (c). The largest single difference is 10.5%, at the
+  ends of the spline.
+- F8, to confirm the placement: Kevin asked for both guards at the top of
+  `eSVD()`. A tested donor with no cell cannot occur there (the arms are
+  computed from the cells), so that guard goes in the method beside the
+  check of the recorded arms (test G6f); the gene levels need the fitted
+  library, so the "fewer than four distinct levels" guard goes in
+  `.moderate_variance()` and fires after a fit (test M9).
+- F2, Claude's choice for Kevin to change: T-COH-11b loses a covariate
+  and keeps its 4 donors.
+- Then make the test edits of the report's § Edits owed to the tests
+  (F1's 1e-4 on nine tests, T-COH-11b, the two helpers muffling the
+  "uncentred" warning, G6f, M9) and rerun the suite on the working tree
+  and against the trial port.
 - Phase 4 list: `limma` in `Suggests:`; the design's covariate columns
-  centred and scaled (F5); `R CMD check --as-cran`.
+  centred and scaled (F5); a roxygen sentence that W6 stops on exactly
+  zero constants only (F7); the two guards of F8; `R CMD check --as-cran`.
 
 **From the port (session 39):**
 

@@ -1150,3 +1150,12 @@ would write first.
 - Mutation sweep, 35 faults in the trial port, all caught; it exposed that no test covered a method ignoring the recorded library settings (test L1 on the object added) and that G4a at noise 1e-9 cannot tell tolerance 1e-2 from 1e-7 (a test at 1e-3 and 0.1 added).
 - D1a fails today on the count only: `glmnet` already stops on a negative count with a message containing "negative".
 - Plan mode was not entered (Kevin: "proceed with your plan"); `/code-review` and `R CMD check` were not run, since no package code changed.
+
+### [2026-12-05] (Session 45 — Kevin's answers to the red set of the `donor_wls` port)
+- Folded Kevin's answers (`additional_context/2026-12-05_test-plan-donor-wls_decisions_round3.txt`) into `additional_context/red-set_2026-12-05_donor-wls.md`, each quoted verbatim beside a resolution; F4, F5 and F6, which he had not understood, are rewritten in full (what the test does step by step, its reference, what he is confirming).
+- Decision (Kevin): F1(a), 1e-4 relative on the SE, the shift and the centred fold change in I1, I2, I4, R1, R2, R9, P3, G4a and G4e, 1e-8 upstream of the trend; F2(a), T-COH-11b's cohort changes; F3(a), `.esvd_run()` and `.helper_run()` muffle the "uncentred" warning; F7(a), W6 stays on exactly zero constants.
+- Decision (Kevin): F8, both unlisted cases (a tested donor with no cell; fewer than four distinct gene levels) become explicit errors with tests, and he asked for them at the top of `eSVD()`.
+- Finding (read from source): neither F8 guard can sit at the top of `eSVD()`: the arms there are computed from the cells, so a donor without cells arises only in `compute_log_fold_change()` on an edited object; and a gene's level divides by the fitted library, which does not exist before the fit.
+- Decision (Claude, for Kevin to change): T-COH-11b loses a covariate and keeps its 4 donors, since its comment names 4 donors; proposed test IDs G6f and M9 for F8; recommended (c) on F6, the average criterion plus a 15% bound on every gene.
+- Open: F4 (confirm X6's oracle), F6 (which reading of 5%), F8 (placement of the two guards).
+- No file under `tests/` or `R/` changed: the test edits the answers call for are tabulated in the report and wait for the three open answers; plan mode was not entered for a documentation-only turn; nothing committed.
