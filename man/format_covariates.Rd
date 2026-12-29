@@ -18,7 +18,9 @@ and \eqn{p} columns represent genes.
 The rows and columns of the matrix should be named.}
 
 \item{covariate_df}{\code{data.frame} where each row represents a cell, and the
-columns are the different categorical or numerical variables that you wish to adjust for}
+columns are the different categorical or numerical variables that you wish to adjust for.
+A \code{factor} with a missing value is an error: the cell would otherwise be
+coded as the reference level.}
 
 \item{bool_center}{Boolean if the numerical variables should be centered around zero, default is \code{FALSE}}
 

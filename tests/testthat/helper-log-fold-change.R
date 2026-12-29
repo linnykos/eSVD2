@@ -32,8 +32,7 @@
 # the port uses). It is not in the tarball, so the tests that read it skip
 # under `R CMD check` (decision Q9).
 .lfc_rule_env <- function(){
-  rule_path <- testthat::test_path("..", "..", "autoresearch_lfcse", "notes",
-                                   "RULE_nov11_claude.R")
+  rule_path <- testthat::test_path("..", "assets", "RULE_nov11_claude.R")
   skip_if_not(file.exists(rule_path),
               "the rule file is not in the tarball (decision Q9)")
   if(is.null(.fixture_cache$lfc_rule_env)){

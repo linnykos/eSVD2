@@ -427,6 +427,43 @@ test_that("T-ESVD-12: eSVD accepts a numeric or character categorical variable",
   expect_true(all(is.finite(res$teststat_vec)))
 })
 
+## A missing category was fitted as the reference level (see T-FMT-10). The
+## character and numeric columns matter here: `eSVD()` converts them to factors
+## itself. A missing donor is the same mistake in `id_var`.
+test_that("T-ESVD-13: eSVD and eSVD_helper refuse a missing category", {
+  dat_list <- .tiny_data()
+  covariate_df <- dat_list$covariate_df
+  covariate_df$Sex <- as.character(covariate_df$Sex)
+  covariate_df$Batch <- as.numeric(dat_list$individual_vec %in%
+                                     c("indiv_1", "indiv_4", "indiv_5"))
+  fit_args <- list(batch_var_prefix = NULL,
+                   case_control_levels = c("0", "1"),
+                   case_control_var = "CC",
+                   categorical_vars = c("Sex", "Batch"),
+                   id_var = "Individual",
+                   numerical_vars = "Age",
+                   k = 2,
+                   max_iter = 2)
+
+  for(variable in c("Sex", "Batch")){
+    missing_df <- covariate_df
+    missing_df[1:2, variable] <- NA
+    fit_args$seurat_obj <- .tiny_seurat(dat = dat_list$dat,
+                                        covariate_df = missing_df)
+    pattern <- paste0("missing value.*`", variable, "` \\(2 cells\\)")
+    expect_error(do.call(eSVD, fit_args), pattern, info = variable)
+    expect_error(do.call(eSVD_helper, fit_args), pattern, info = variable)
+  }
+
+  individual_vec <- as.character(dat_list$individual_vec)
+  individual_vec[1:2] <- NA
+  fit_args$seurat_obj <- .tiny_seurat(dat = dat_list$dat,
+                                      covariate_df = covariate_df,
+                                      individual_vec = individual_vec)
+  expect_error(do.call(eSVD, fit_args),
+               "missing value.*`Individual` \\(2 cells\\)")
+})
+
 ## Section 1.3 of CRAN_READINESS.md: collinear covariates used to reach the
 ## reparameterization, where `lm()` returned NA coefficients that propagated
 ## into z_mat, and the second `opt_esvd` then died with "missing value where

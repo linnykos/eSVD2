@@ -19,7 +19,9 @@
 #'                                    and \eqn{p} columns represent genes.
 #'                                    The rows and columns of the matrix should be named.
 #' @param covariate_df                \code{data.frame} where each row represents a cell, and the
-#'                                    columns are the different categorical or numerical variables that you wish to adjust for
+#'                                    columns are the different categorical or numerical variables that you wish to adjust for.
+#'                                    A \code{factor} with a missing value is an error: the cell would otherwise be
+#'                                    coded as the reference level.
 #' @param bool_center                 Boolean if the numerical variables should be centered around zero, default is \code{FALSE}
 #' @param rescale_numeric_variables   A vector of strings denoting the column names in \code{covariate_df} that are numerical and you wish to rescale
 #' @param variables_enumerate_all     Names of \code{factor} variables in \code{covariate_df} that get an indicator for
@@ -59,6 +61,21 @@ format_covariates <- function(dat,
   n <- nrow(covariate_df)
 
   factor_vec <- colnames(covariate_df)[sapply(covariate_df, is.factor)]
+
+  # A missing value equals no level, so its cell would get a row of zeros
+  # below, which is the code of the reference level. `as.character()` because
+  # `is.na()` of a factor is FALSE where NA is itself a level (`addNA()`).
+  num_missing_vec <- vapply(factor_vec, function(var){
+    sum(is.na(as.character(covariate_df[,var])))
+  }, numeric(1))
+  num_missing_vec <- num_missing_vec[num_missing_vec > 0]
+  if(length(num_missing_vec) > 0){
+    stop("missing value(s) in the categorical variable(s) ",
+         paste0("`", names(num_missing_vec), "` (", num_missing_vec, " cells)",
+                collapse = ", "),
+         "; remove those cells, or give the missing category a level of its ",
+         "own, such as \"unknown\"")
+  }
 
   numeric_vec <- setdiff(colnames(covariate_df), factor_vec)
   if(length(numeric_vec) > 0){

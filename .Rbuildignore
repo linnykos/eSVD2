@@ -31,3 +31,4 @@
 ^vignettes/.*\.html$
 ^autoresearch_lfcse$
 ^autoresearch_lfcse2$
+^tests/assets/RULE_nov11_claude\.R$

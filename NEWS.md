@@ -43,6 +43,13 @@
   not a combination of the others). Four individuals with two such
   covariates ran in 1.2.0 and are an error now. `eSVD_helper()` passes the
   error on.
+* **A missing value in a categorical variable is an error** in
+  `format_covariates()`, and so in `eSVD()` and `eSVD_helper()`, before any
+  fitting. Such a cell was given the indicators of the reference level and
+  fitted as one of its cells, without a word; a missing numerical
+  covariate already stopped. The message names each variable and its number
+  of missing cells. Remove those cells, or give the missing category a
+  level of its own. Results fitted earlier on such metadata should be rerun.
 * **`eSVD()` on fewer than 50 genes warns** that the fold changes are
   reported uncentred (`param$log2fc_shift` is 0 and
   `param$log2fc_null_method` is `"none"`). Code that turns warnings into

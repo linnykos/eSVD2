@@ -50,7 +50,8 @@ holding the case-control status.}
 \item{categorical_vars}{Character vector of column names in
 \code{seurat_obj@meta.data} to adjust for as factors
 (one-hot encoded, first level dropped), or \code{NULL}.
-A variable with a single level is dropped.}
+A variable with a single level is dropped.
+A missing value is an error.}
 
 \item{id_var}{Name of the column in \code{seurat_obj@meta.data}
 naming each cell's individual (donor).}

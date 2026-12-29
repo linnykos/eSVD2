@@ -1,1 +1,0 @@
-Go ahead and remove the "_claude", responding to: "Review and rename the three _claude test files". For S2: "I recommend clearing it until compute_log_fold_change()" -- yes, let's do this to avoid confusions. For S1, yes, I agree with your recommendation. And yes, you can delete the tracked top-level figure/ folder

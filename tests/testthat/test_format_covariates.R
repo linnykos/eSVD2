@@ -180,3 +180,31 @@ test_that("T-FMT-09: a factor level with spaces and parentheses survives verbati
   expect_true("Diagnosis_control" %in% colnames(res))
   expect_false(any(grepl("Diagnosis.control", colnames(res), fixed = TRUE)))
 })
+
+## A missing value matches no indicator, so its cell used to get a row of
+## zeros, which is the code of the reference level: a donor of unknown sex was
+## fitted as a donor of the reference sex, without a word.
+test_that("T-FMT-10: a missing value in a factor errors, naming the variable", {
+  dat_list <- .tiny_data()
+  covariate_df <- dat_list$covariate_df
+  covariate_df$Sex <- factor(covariate_df$Sex)
+  covariate_df$Sex[1:3] <- NA
+
+  expect_error(format_covariates(dat = dat_list$dat,
+                                 covariate_df = covariate_df),
+               "missing value.*`Sex` \\(3 cells\\)")
+
+  # `addNA()` makes NA a level, so `is.na()` of the factor is FALSE throughout,
+  # yet no cell equals that level and its indicator is all zero as well.
+  covariate_df$Sex <- addNA(covariate_df$Sex)
+  expect_error(format_covariates(dat = dat_list$dat,
+                                 covariate_df = covariate_df),
+               "missing value.*`Sex` \\(3 cells\\)")
+
+  # The remedy that the message names: a level of its own.
+  sex_vec <- as.character(covariate_df$Sex)
+  sex_vec[is.na(sex_vec)] <- "unknown"
+  covariate_df$Sex <- factor(sex_vec)
+  res <- format_covariates(dat = dat_list$dat, covariate_df = covariate_df)
+  expect_equal(unname(which(res[, "Sex_unknown"] == 1)), 1:3)
+})

@@ -30,6 +30,24 @@ Name the machine specifically enough that another collaborator can tell whether 
 
 ## Project Status (as of 2026-12-29)
 
+**`master` holds the package only, and two skills are in the repository
+(session 53, uncommitted on `master`).** `additional_context/`,
+`autoresearch_lfcse/`, `autoresearch_lfcse2/`, `oldcode/` and
+`brainstorming_kevin.md` are removed from `master`; they are on branch
+`kevin` and in commit `a13a1e1`, and every path under them named below is a
+path there. The git-ignored caches and outputs (about 420 MB) are still in
+the working folder. The skills are `.claude/skills/fit-esvd/` and
+`.claude/skills/plot-esvd-diagnostics/`. The rule file that tests R1, R2 and
+W1 read is now `tests/assets/RULE_nov11_claude.R`, `.Rbuildignore`d.
+
+**A missing category is an error (session 54, uncommitted on `master`).**
+`format_covariates()` stops on a missing value in any factor, so `eSVD()`,
+`eSVD_helper()` and the stage-by-stage route all stop before the fit.
+Current suite: 410 tests, 3045 expectations, 0 failed, 0 skipped;
+`R CMD check --as-cran`: `Status: 4 NOTEs`, `[ FAIL 0 | WARN 0 | SKIP 20 |
+PASS 2600 ]` (the NOTEs are listed in the history). The laptop's main R
+library now has this 1.3.0 build.
+
 **The port of `donor_wls@esvd_nofloor` is in `R/` with Kevin's decisions
 of rounds 4 to 7 built, and the documents are up to date with it (sessions
 51 and 52, uncommitted on branch `kevin`; rounds 4 and 5 are `9b8cc19` and
@@ -573,7 +591,7 @@ is labelled as the build machine's (session 28). The CI fix is untested until
   at 93%. In simulation its empirical-null test makes 2 to 3 false
   discoveries per 270 null genes against DESeq2's 1 to 4.
 - **The exploration loads 1.2.0 from `version_comparison/lib/devel`**
-  (the system library has 1.0.1.2); one 1000-cell x 300-gene fit takes
+  (the system library had 1.0.1.2 until 2026-12-29 and has 1.3.0 since); one 1000-cell x 300-gene fit takes
   about 4 s, so replicate-cohort oracles are cheap.
 
 
@@ -922,8 +940,9 @@ is labelled as the build machine's (session 28). The CI fix is untested until
 - Whether `initialize_esvd()` itself should refuse
   `case_control_variable = NULL` (V4 was built as option (a) only; the
   second sentence of Kevin's answer may ask for more).
-- Merge `kevin` into `master` and push, so that the site and the GitHub
-  install get 1.3.0.
+- How `kevin` and `master` are kept apart: merging `master` into `kevin`
+  deletes the research material there too.
+- Review of the two skills; commit and push of the clean-up of `master`.
 - Tolerance rule for any new comparison of two runs of the port (F1):
   1e-8 on the uncentred fold change and everything upstream of the
   variance trend, 1e-4 relative on the SE, the shift and the centred
