@@ -84,7 +84,9 @@ The rows and columns of the matrix should be named.</p></dd>
 
 <dt id="arg-covariate-df">covariate_df<a class="anchor" aria-label="anchor" href="#arg-covariate-df"></a></dt>
 <dd><p><code>data.frame</code> where each row represents a cell, and the
-columns are the different categorical or numerical variables that you wish to adjust for</p></dd>
+columns are the different categorical or numerical variables that you wish to adjust for.
+A <code>factor</code> with a missing value is an error: the cell would otherwise be
+coded as the reference level.</p></dd>
 
 
 <dt id="arg-bool-center">bool_center<a class="anchor" aria-label="anchor" href="#arg-bool-center"></a></dt>

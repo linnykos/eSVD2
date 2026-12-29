@@ -30,13 +30,14 @@ Kathryn Roeder (method).
 *formal R package suitable for CRAN submission*. The emphasis is
 **correctness first** (hidden failure modes, silent `NaN`/`Inf`,
 untested code paths, dependency policy), not performance. The working
-document driving this effort is `additional_context/CRAN_READINESS.md` —
-read it before touching package structure, `DESCRIPTION`, `NAMESPACE`,
-`src/`, or `tests/`. Its companion is
-`additional_context/UNIT_TEST_PLAN.md`, the proposed test suite (~200
-tests, each with an ID and an explicit oracle); read it before writing
-any test or regenerating anything in `tests/assets/`. It is a proposal
-awaiting review, not an agreed plan.
+document driving this effort is `additional_context/CRAN_READINESS.md`
+(on branch `kevin`, see *Research material* below) — read it before
+touching package structure, `DESCRIPTION`, `NAMESPACE`, `src/`, or
+`tests/`. Its companion is `additional_context/UNIT_TEST_PLAN.md` (same
+branch), the proposed test suite (~200 tests, each with an ID and an
+explicit oracle); read it before writing any test or regenerating
+anything in `tests/assets/`. It is a proposal awaiting review, not an
+agreed plan.
 
 **Method in one paragraph** (so a session need not re-read the paper):
 eSVD-DE models a cells × genes count matrix `A` hierarchically as
@@ -73,19 +74,27 @@ everyone.
 | `inst/include/` | `eSVD2.h`, exposed for `LinkingTo`. |
 | `man/`, `NAMESPACE` | roxygen2-generated — never hand-edit. |
 | `data/` | Shipped reference gene lists (`gandal_df`, `housekeeping_df`, `sfari_df`, `velmeshev_gene_df`). |
-| `tests/testthat/` | testthat suite. Fixtures live in `tests/assets/` and are loaded with `load("../assets/...")`. |
+| `tests/testthat/` | testthat suite. Fixtures live in `tests/assets/` and are loaded with `load("../assets/...")`. `tests/assets/RULE_nov11_claude.R` is the studied rule that [`compute_log_fold_change()`](https://linnykos.github.io/eSVD2/reference/compute_log_fold_change.md) ports; the tests R1, R2 and W1 compare against it, and it is `.Rbuildignore`d, so they skip under `R CMD check`. |
 | `vignettes/` | `eSVD2.Rmd` (self-contained toy runs), `asd.Rmd` / `asd-preprocess.Rmd` (need external downloads; heavy chunks are `eval = FALSE`). |
-| `additional_context/` | Reference PDFs + `summary.md` index + `CRAN_READINESS.md` (audit) + `UNIT_TEST_PLAN.md` (proposed test suite) + `OVERDISPERSION_BRAINSTORM.md` (options for bounding the nuisance rate) + `version_comparison/` and `overdispersion_brainstorm/` (simulation scripts and their summary tables) + `2026-11-07_std-exploration/` (the Wald-usable logFC/SE study for Was2CoDE’s Figure 4; its `README.md` is the design memo, `summary_claude.html` the result) + `2026-11-12_beyond-score/` with its writeup `2026-11-12_autoresearch_beyond-score_claude.Rmd` / `.html` (every rule of the two autoresearch loops rerun on a third bank with strong confounders, sparse genes and replicate cohorts, with DESeq2 and library-size comparisons) + `2026-11-15_gabitto/` (the Gabitto cohort split into two donor-disjoint halves, twice, each half fitted and every rule compared between the halves; its writeup is `2026-11-15_gabitto-split-half_claude.Rmd` / `.html` inside the folder) + `2026-11-16_green/` (the same study on the Green cohort, 428 donors, with a diagnosis of why `donor_wls` trails `raw` there; its writeup is `2026-11-16_green-split-half_claude.Rmd` / `.html` inside the folder) + `2026-11-16_beyond-score/` with its writeup `2026-11-16_autoresearch_beyond-score_claude.Rmd` / `.html` (the second version of the beyond-score report: every rule on a fourth bank shaped like the two real cohorts and fitted at rank 5 and rank 30, the two real cohorts beside the four banks, and the final recommendation on the reported logFC and SE) + `test-plan_2026-12-04_donor-wls.md` with its probe scripts `test-plan_2026-12-04_donor-wls_probe_claude.R` and `..._probe2_claude.R` (the unit-test plan for porting `donor_wls@esvd_nofloor` into `R/`, written before the code; it states the estimator in formulas and holds the decisions of the port, resolved and open; Kevin’s answers to each review pass are kept beside it as `2026-12-05_test-plan-donor-wls_decisions_round1.txt` and `..._round2.txt`; after round 2 no question is open) + `red-set_2026-12-05_donor-wls.md` (Phase 3 of that plan: the tests written before the port, the interface they fix, what fails, the findings with Kevin’s answers folded in, and the test edits those answers call for; his answers are kept as `2026-12-05_test-plan-donor-wls_decisions_round3.txt`) with `2026-12-05_donor-wls-trial-port/` (an unreviewed trial port used only to check the tests; not sourced by the package, and superseded by `R/compute_log_fold_change.R`) + `phase4_2026-12-05_donor-wls.md` (Phase 4 of that plan: what was written in `R/`, the suite and check results, the revert checks, the code review, the decisions V3 to V8 with Kevin’s answers folded in, kept as `2026-12-05_test-plan-donor-wls_decisions_round4.txt`, and the round-4 status) + `test-plan_2026-12-05_donor-wls-phase5.md` with its probe script `test-plan_2026-12-05_donor-wls-phase5_probe_claude.R` (Phase 5 of that plan: the adversarial pass on the port, filed as a new plan with decisions E1 to E10; Kevin’s answers are folded in and kept as `2026-12-05_test-plan-donor-wls_decisions_round5.txt`; its last sections give what was built, the review decisions R1 to R4 with the answers kept as `2026-12-29_test-plan-donor-wls_decisions_round6.txt`, and the decisions S1 and S2 with the answers kept as `2026-12-29_test-plan-donor-wls_decisions_round7.txt`; no question is open) + `AUTORESEARCH_LFC-SE_MEMO_claude.md` (round-1 alignment memo for the autoresearch loop on the reported logFC and SE; the agreed version is `autoresearch_lfcse/notes/MEMO_claude.md`). **Excluded from the CRAN tarball** via `.Rbuildignore`. |
-| `oldcode/` | Superseded code, kept for reference; `.Rbuildignore`d. |
-| `autoresearch_lfcse/` | Autoresearch loop on the reported logFC and SE: one trial file (`report_rule_claude.R`), a fixed scorer and bank builder under `harness/`, and `notes/` (`MEMO_claude.md` is the agreed design, `BANK.md` the bank as built). Read its `README.md` first. Tracked in git, `.Rbuildignore`d; `output/` is `.gitignore`d. |
-| `autoresearch_lfcse2/` | Second autoresearch loop on the reported logFC and SE, restricted to rules that use the fitted embedding (explicitly or through the posterior), on a bank with donor-level cell states (`lfcse-bank-2`). Same layout as `autoresearch_lfcse/`; read its `README.md` first, then `notes/MEMO_claude.md` (design, with the decisions Claude made for Kevin to confirm) and `notes/BANK.md`. Tracked in git, `.Rbuildignore`d; `output/` is `.gitignore`d. |
+| `.claude/skills/` | Repo-local Claude skills: `fit-esvd` (inputs, the fitting call, outputs, tuning) and `plot-esvd-diagnostics` (the plots after a fit and how to read them). They restate argument meanings and defaults from the roxygen, so a change to an exported argument, a default or a returned element is also a change to them. Tracked in git, `.Rbuildignore`d. |
+
+**Research material is not on `master`.** `additional_context/`
+(reference PDFs and their `summary.md`, the CRAN audit, the test plans,
+the logFC/SE and split-half studies), `autoresearch_lfcse/`,
+`autoresearch_lfcse2/`, `oldcode/` and `brainstorming_kevin.md` were
+removed from `master` on 2026-12-29. They are on branch `kevin`, and in
+commit `a13a1e1` whatever happens to that branch. Every path under them
+named in this file, in the per-person files or in a code comment is a
+path there: read one with `git show a13a1e1:<path>`. A working copy may
+still hold git-ignored outputs in folders of those names; they are
+caches of the studies. **Merging `master` into `kevin` would delete the
+material there too.**
 
 **`.gitignore` vs `.Rbuildignore`.** These are deliberately different.
 `.gitignore` keeps build artifacts and session state out of *git
 history*. `.Rbuildignore` keeps collaboration material out of the *CRAN
-tarball* — `additional_context/`, `CLAUDE*.md`, `HISTORY_*.md`,
-`brainstorming_*.md`, `.claude/`, `.githooks/`, `oldcode/`,
-`autoresearch_lfcse/`, `autoresearch_lfcse2/` are all tracked on GitHub
+tarball* — `CLAUDE*.md`, `HISTORY_*.md`, `.claude/`, `.githooks/`, and
+on branch `kevin` the research material above, are all tracked on GitHub
 but must never ship to CRAN. `docs/` (the rendered pkgdown site) is in
 both: it is `.gitignore`d here and rebuilt from the sources. **When you
 add a new top-level file or folder, decide explicitly which of the two
@@ -178,9 +187,9 @@ other (`/project-state`).
 ## Reference Papers
 
 `additional_context/summary.md` indexes the PDFs in
-`additional_context/`. Read it before opening any PDF. Open a PDF only
-when you need exact equations or verbatim quotes that the summary does
-not carry.
+`additional_context/` (both on branch `kevin`). Read it before opening
+any PDF. Open a PDF only when you need exact equations or verbatim
+quotes that the summary does not carry.
 
 ## CRAN Conventions for This Repo
 

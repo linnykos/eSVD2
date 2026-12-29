@@ -2632,3 +2632,61 @@ That is `T-CPP-PTR-04` and it is the one I would write first.
   removes the pair with a warning (not an error) when the arms changed;
   the file is now `test_log_fold_change_round7.R`. This closes the first
   open item above.
+
+### \[2026-12-29\] (Session 53 — two repo-local skills; research material removed from `master`)
+
+- Wrote the skills `fit-esvd` and `plot-esvd-diagnostics`; two and not
+  one, because the plots are often asked for on a fit that is already
+  saved.
+- Decision (plan approved by Kevin): the research folders leave `master`
+  only; tracked files are recoverable from `kevin` and `a13a1e1`, and
+  the git-ignored outputs were left on disk because git cannot restore
+  them.
+- Rationale: the rule file moved to `tests/assets/` instead of being
+  removed, since R1, R2 and W1 would have skipped without a failure; it
+  stays out of the tarball (decision Q9).
+- Finding: a missing value in a categorical covariate is fitted as the
+  reference level with no warning (reproduced through
+  [`eSVD_helper()`](https://linnykos.github.io/eSVD2/reference/eSVD_helper.md));
+  the skill warns of it and the package was not changed. Open: whether
+  it should be an error.
+- Finding: the stage-by-stage calls in the skill reproduce the wrapper’s
+  Welch statistics to 2e-14 on a simulated cohort.
+- Finding: on that cohort `null_sd` was 0.50, and 31 genes passed FDR
+  0.05 under the empirical null against 6 under N(0, 1); the skills ask
+  for both counts.
+- Skill tests: three tasks (fit, tune, diagnose), each run with and
+  without the skill on Claude Opus 5.6; all six reached the right
+  answer, and the runs with the skill used 72,000 to 96,000 tokens on
+  the last two against 100,000 to 104,000.
+- Suite: 408 tests, 3037 expectations, 0 failed, 0 skipped;
+  `R CMD check --as-cran`: `Status: 3 NOTEs`,
+  `[ FAIL 0 | WARN 0 | SKIP 20 | PASS 2592 ]` inside the check.
+
+### \[2026-12-29\] (Session 54 — a missing category is an error; 1.3.0 installed on the laptop)
+
+- Decision (Kevin): a missing value in a categorical covariate is an
+  error. Built in
+  [`format_covariates()`](https://linnykos.github.io/eSVD2/reference/format_covariates.md)
+  and not in
+  [`eSVD()`](https://linnykos.github.io/eSVD2/reference/eSVD.md),
+  because the coding error is made there and a stage-by-stage analysis
+  has it too.
+- Rationale: the check reads
+  [`as.character()`](https://rdrr.io/r/base/character.html) of the
+  factor, since [`is.na()`](https://rdrr.io/r/base/NA.html) is FALSE
+  where [`addNA()`](https://rdrr.io/r/base/factor.html) made NA a level,
+  and that cell was coded as the reference as well.
+- Tests first: T-FMT-10 and T-ESVD-13 failed on the old code (the
+  missing-donor case only for its message; it was already refused).
+- roxygen2 8.1.1 on the laptop replaces `RoxygenNote: 7.3.3` in
+  `DESCRIPTION` by `Config/roxygen2/version`; that change was reverted,
+  and the `.Rd` files were not otherwise affected.
+- Installed the 1.3.0 tarball into the main R library in place of
+  1.0.1.2, and confirmed there that a fit runs and a missing category
+  stops.
+- Suite: 410 tests, 3045 expectations, 0 failed, 0 skipped, 0 warnings;
+  `R CMD check --as-cran`: `Status: 4 NOTEs` (CRAN incoming feasibility;
+  future file timestamps; top-level files; HTML version of manual),
+  `[ FAIL 0 | WARN 0 | SKIP 20 | PASS 2600 ]` inside the check.
+- Open: commit and push of sessions 53 and 54 on `master`.

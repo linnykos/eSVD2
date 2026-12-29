@@ -32,7 +32,8 @@ format_covariates(
 
   `data.frame` where each row represents a cell, and the columns are the
   different categorical or numerical variables that you wish to adjust
-  for
+  for. A `factor` with a missing value is an error: the cell would
+  otherwise be coded as the reference level.
 
 - bool_center:
 

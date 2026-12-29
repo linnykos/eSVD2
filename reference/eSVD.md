@@ -64,7 +64,7 @@ eSVD(
 
   Character vector of column names in `seurat_obj@meta.data` to adjust
   for as factors (one-hot encoded, first level dropped), or `NULL`. A
-  variable with a single level is dropped.
+  variable with a single level is dropped. A missing value is an error.
 
 - id_var:
 

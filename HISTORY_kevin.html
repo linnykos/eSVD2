@@ -848,6 +848,27 @@
 <li>Suite: 36 files, 408 tests, 3037 expectations, 0 failed, 0 skipped, 0 warnings; <code>R CMD check --as-cran</code>: <code>Status: 3 NOTEs</code> (new submission; unable to verify current time; HTML Tidy), <code>[ FAIL 0 | WARN 0 | SKIP 20 | PASS 2592 ]</code> inside the check.</li>
 <li>Follow-up, same day: Kevin reviewed the round-7 tests, including the one for Claude’s choice that <code><a href="reference/recompute_pvalue.html">recompute_pvalue()</a></code> removes the pair with a warning (not an error) when the arms changed; the file is now <code>test_log_fold_change_round7.R</code>. This closes the first open item above.</li>
 </ul></div>
+<div class="section level3">
+<h3 id="id_2026-12-29-session-53--two-repo-local-skills-research-material-removed-from-master">[2026-12-29] (Session 53 — two repo-local skills; research material removed from <code>master</code>)<a class="anchor" aria-label="anchor" href="#id_2026-12-29-session-53--two-repo-local-skills-research-material-removed-from-master"></a></h3>
+<ul><li>Wrote the skills <code>fit-esvd</code> and <code>plot-esvd-diagnostics</code>; two and not one, because the plots are often asked for on a fit that is already saved.</li>
+<li>Decision (plan approved by Kevin): the research folders leave <code>master</code> only; tracked files are recoverable from <code>kevin</code> and <code>a13a1e1</code>, and the git-ignored outputs were left on disk because git cannot restore them.</li>
+<li>Rationale: the rule file moved to <code>tests/assets/</code> instead of being removed, since R1, R2 and W1 would have skipped without a failure; it stays out of the tarball (decision Q9).</li>
+<li>Finding: a missing value in a categorical covariate is fitted as the reference level with no warning (reproduced through <code><a href="reference/eSVD_helper.html">eSVD_helper()</a></code>); the skill warns of it and the package was not changed. Open: whether it should be an error.</li>
+<li>Finding: the stage-by-stage calls in the skill reproduce the wrapper’s Welch statistics to 2e-14 on a simulated cohort.</li>
+<li>Finding: on that cohort <code>null_sd</code> was 0.50, and 31 genes passed FDR 0.05 under the empirical null against 6 under N(0, 1); the skills ask for both counts.</li>
+<li>Skill tests: three tasks (fit, tune, diagnose), each run with and without the skill on Claude Opus 5.6; all six reached the right answer, and the runs with the skill used 72,000 to 96,000 tokens on the last two against 100,000 to 104,000.</li>
+<li>Suite: 408 tests, 3037 expectations, 0 failed, 0 skipped; <code>R CMD check --as-cran</code>: <code>Status: 3 NOTEs</code>, <code>[ FAIL 0 | WARN 0 | SKIP 20 | PASS 2592 ]</code> inside the check.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="id_2026-12-29-session-54--a-missing-category-is-an-error-130-installed-on-the-laptop">[2026-12-29] (Session 54 — a missing category is an error; 1.3.0 installed on the laptop)<a class="anchor" aria-label="anchor" href="#id_2026-12-29-session-54--a-missing-category-is-an-error-130-installed-on-the-laptop"></a></h3>
+<ul><li>Decision (Kevin): a missing value in a categorical covariate is an error. Built in <code><a href="reference/format_covariates.html">format_covariates()</a></code> and not in <code><a href="reference/eSVD.html">eSVD()</a></code>, because the coding error is made there and a stage-by-stage analysis has it too.</li>
+<li>Rationale: the check reads <code><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character()</a></code> of the factor, since <code><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na()</a></code> is FALSE where <code><a href="https://rdrr.io/r/base/factor.html" class="external-link">addNA()</a></code> made NA a level, and that cell was coded as the reference as well.</li>
+<li>Tests first: T-FMT-10 and T-ESVD-13 failed on the old code (the missing-donor case only for its message; it was already refused).</li>
+<li>roxygen2 8.1.1 on the laptop replaces <code>RoxygenNote: 7.3.3</code> in <code>DESCRIPTION</code> by <code>Config/roxygen2/version</code>; that change was reverted, and the <code>.Rd</code> files were not otherwise affected.</li>
+<li>Installed the 1.3.0 tarball into the main R library in place of 1.0.1.2, and confirmed there that a fit runs and a missing category stops.</li>
+<li>Suite: 410 tests, 3045 expectations, 0 failed, 0 skipped, 0 warnings; <code>R CMD check --as-cran</code>: <code>Status: 4 NOTEs</code> (CRAN incoming feasibility; future file timestamps; top-level files; HTML version of manual), <code>[ FAIL 0 | WARN 0 | SKIP 20 | PASS 2600 ]</code> inside the check.</li>
+<li>Open: commit and push of sessions 53 and 54 on <code>master</code>.</li>
+</ul></div>
 </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

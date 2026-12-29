@@ -56,6 +56,17 @@
   and are an error now.
   [`eSVD_helper()`](https://linnykos.github.io/eSVD2/reference/eSVD_helper.md)
   passes the error on.
+- **A missing value in a categorical variable is an error** in
+  [`format_covariates()`](https://linnykos.github.io/eSVD2/reference/format_covariates.md),
+  and so in
+  [`eSVD()`](https://linnykos.github.io/eSVD2/reference/eSVD.md) and
+  [`eSVD_helper()`](https://linnykos.github.io/eSVD2/reference/eSVD_helper.md),
+  before any fitting. Such a cell was given the indicators of the
+  reference level and fitted as one of its cells, without a word; a
+  missing numerical covariate already stopped. The message names each
+  variable and its number of missing cells. Remove those cells, or give
+  the missing category a level of its own. Results fitted earlier on
+  such metadata should be rerun.
 - **[`eSVD()`](https://linnykos.github.io/eSVD2/reference/eSVD.md) on
   fewer than 50 genes warns** that the fold changes are reported
   uncentred (`param$log2fc_shift` is 0 and `param$log2fc_null_method` is
