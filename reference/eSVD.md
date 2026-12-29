@@ -6,7 +6,7 @@ freed), each of the three followed by
 `reparameterization_esvd_covariates`, `estimate_nuisance`, and then
 either the fused `compute_test_per_gene` (`bool_diet = TRUE`) or
 `compute_posterior`, `compute_test_statistic` and `compute_pvalue` in
-sequence.
+sequence, and last `compute_log_fold_change`.
 
 ## Usage
 
@@ -129,8 +129,13 @@ eSVD(
 
 - intermediate_save:
 
-  `NULL`, or a file path at which the object is saved after each major
-  stage.
+  `NULL`, or a file path at which the object is saved (as `eSVD_obj`, by
+  `save`) after each major stage, each save replacing the one before.
+  The last save is after the p-values and before the log fold change, so
+  the file holds everything but `log2fc_vec` and `log2fc_se_vec`; it
+  still has `dat` and `covariates` whatever `bool_diet` is. If that last
+  save fails, `eSVD` warns and goes on; an earlier save that fails is an
+  error.
 
 - k:
 
@@ -173,22 +178,30 @@ eSVD(
 ## Value
 
 An `eSVD` object with elements `teststat_vec`, `case_mean`,
-`control_mean`, `case_var`, `control_var`, `log2fc_vec` and
-`log2fc_se_vec` (the log2 fold change and its standard error; see
-`compute_log_fold_change`), `pvalue_list` (see `compute_pvalue`),
-`param`, `case_control`, `individual`, `latest_Fit` and the fit it names
-(an `eSVD_Fit` with `x_mat`, `y_mat`, `z_mat`, `nuisance_vec` and the
-other per-gene vectors of `estimate_nuisance`), plus `dat`,
-`covariates`, the earlier fits and the posterior matrices when
-`bool_diet = FALSE`. `param` records the settings of every stage (the
-`opt_*` entries are those of the first `opt_esvd` call, because a later
-call does not overwrite an entry that is already there), the number of
-genes whose nuisance rate was capped (`nuisance_num_capped`) and the
-arguments of this call that name the variables (as `esvd_*`), which is
-what lets `recompute_pvalue` and `plot_fitted_vs_observed` rebuild the
-counts and covariates from `seurat_obj` alone. `report_results` turns
-the object into a data frame, and `plot_nuisance` and
-`plot_fitted_vs_observed` draw its diagnostics.
+`control_mean`, `pvalue_list` (see `compute_pvalue`), `log2fc_vec` and
+`log2fc_se_vec` (the log2 fold change and its standard error, see
+`compute_log_fold_change`; they are Wald-like and come from a regression
+of the individuals' log expression, while the p-value comes from the
+posterior, so their ratio is not the statistic behind the p-value; if
+`compute_log_fold_change` stops, this function warns with its message
+and both vectors are `NA` for every gene, and the only `log2fc_*` entry
+in `param` is `log2fc_error`, the message, which a later successful
+`compute_log_fold_change` on the object removes; under
+`options(warn = 2)` that warning is an error and nothing is returned,
+and the fit and its p-values are then in the file `intermediate_save`,
+if one was given), `param`, `case_control`, `individual`, `latest_Fit`
+and the fit it names (an `eSVD_Fit` with `x_mat`, `y_mat`, `z_mat`,
+`nuisance_vec` and the other per-gene vectors of `estimate_nuisance`),
+plus `dat`, `covariates`, the earlier fits and the posterior matrices
+when `bool_diet = FALSE`. `param` records the settings of every stage
+(the `opt_*` entries are those of the first `opt_esvd` call, because a
+later call does not overwrite an entry that is already there), the
+number of genes whose nuisance rate was capped (`nuisance_num_capped`)
+and the arguments of this call that name the variables (as `esvd_*`),
+which is what lets `recompute_pvalue` and `plot_fitted_vs_observed`
+rebuild the counts and covariates from `seurat_obj` alone.
+`report_results` turns the object into a data frame, and `plot_nuisance`
+and `plot_fitted_vs_observed` draw its diagnostics.
 
 ## Details
 
@@ -196,11 +209,20 @@ the object into a data frame, and `plot_nuisance` and
 filtering them: a gene whose counts are all zero, an individual with
 fewer than `min_cells_per_individual` cells, or an arm with fewer than
 two individuals each produce an error naming the offending genes or
-individuals. The recommended entry point, `eSVD_helper`, applies the
-cohort filters and removes all-zero genes before calling this function,
-and reinserts the removed genes afterwards with a `gene_status` record.
-It does *not* refuse an underpowered cohort (few cells or few
-individuals overall); those minima are `eSVD_helper`'s policy.
+individuals. So do, before any fitting, the two inputs for which
+`compute_log_fold_change` cannot give a fold change: fewer than 10
+genes, and a cohort with no more individuals than the columns of the
+individual-level design (a constant, the case indicator and every
+covariate that is constant within an individual). With
+`bool_covariates_as_library = FALSE` it also warns before the fit about
+a covariate that varies within individuals, for which the fold change is
+then not adjusted.
+
+The recommended entry point, `eSVD_helper`, applies the cohort filters
+and removes all-zero genes before calling this function, and reinserts
+the removed genes afterwards with a `gene_status` record. It does *not*
+refuse an underpowered cohort (few cells or few individuals overall);
+those minima are `eSVD_helper`'s policy.
 
 The model is a Gamma-Poisson hierarchy: \\A\_{ji} \mid \lambda\_{ji}
 \sim \mathrm{Poisson}(\ell\_{ji} \lambda\_{ji})\\ with \\\lambda\_{ji}
@@ -222,7 +244,7 @@ Lin, Qiu and Roeder (2024)
 # \donttest{
 if(requireNamespace("SeuratObject", quietly = TRUE)){
   set.seed(10)
-  sim <- generate_null(cell_per_person = 15, num_genes = 40,
+  sim <- generate_null(cell_per_person = 15, num_genes = 60,
                        num_individuals = 8)
   meta_df <- data.frame(sim$covariates[, c("CC", "Sex", "Age")])
   meta_df$Sex <- factor(meta_df$Sex)
@@ -245,13 +267,13 @@ if(requireNamespace("SeuratObject", quietly = TRUE)){
                    max_iter = 5)
   utils::head(report_results(esvd_obj))
 }
-#>       genes     logFC  logFC_se log10pvalue     pvalue pvalue_adj
-#> gene1 gene1 -1.468000 0.2676634   1.4108375 0.03882956  0.5406965
-#> gene2 gene2 -1.816972 0.4706980   1.0651751 0.08606467  0.5737645
-#> gene3 gene3  1.050755 0.9300542   0.4481459 0.35633137  0.9944779
-#> gene4 gene4  1.609953 0.4094298   1.3638726 0.04326408  0.5406965
-#> gene5 gene5 -1.686198 0.5471413   0.8323053 0.14712780  0.7356390
-#> gene6 gene6  1.764437 0.2837168   1.8455667 0.01427031  0.5406965
+#>       genes      logFC  logFC_se log10pvalue     pvalue pvalue_adj
+#> gene1 gene1 -1.1494010 0.3634663   1.6626912 0.02174247  0.7013333
+#> gene2 gene2 -1.6539627 0.4209958   1.5662305 0.02714998  0.7013333
+#> gene3 gene3 -0.8939218 0.3603748   1.2228284 0.05986480  0.8646486
+#> gene4 gene4 -0.7770282 0.3756578   0.8384570 0.14505844  0.8646486
+#> gene5 gene5 -1.2354374 0.4089885   0.8825329 0.13105907  0.8646486
+#> gene6 gene6 -1.3108373 0.4077577   1.4551055 0.03506667  0.7013333
 #>       nuisance_status
 #> gene1       estimated
 #> gene2       estimated

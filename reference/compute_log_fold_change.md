@@ -1,28 +1,41 @@
 # Compute the log2 fold change and its standard error
 
-Reports, for every gene, the log2 fold change between the case and the
-control individuals and a standard error for it, on the scale and with
-the unit of replication that 'DESeq2', 'dreamlet' and 'NEBULA' report
-theirs. `compute_test_statistic` and `compute_test_per_gene` call this
-for you, so the two vectors are part of the ordinary output of `eSVD`;
-it is exported for objects on which they need to be recomputed.
+Computes, for every gene, a covariate-adjusted log2 fold change between
+the case and the control individuals and a standard error for it, from a
+weighted regression of the individuals' log mean expression. `eSVD` and
+`eSVD_helper` call this function themselves; call it directly only at
+the end of a stage-by-stage analysis, after `compute_pvalue`. Called
+directly, the function stops on an input it cannot handle; inside `eSVD`
+and `eSVD_helper` the same stop becomes a warning and both vectors are
+`NA`, so that the fit and its p-values are not lost.
 
 ## Usage
 
 ``` r
-compute_log_fold_change(input_obj, verbose = 0)
+compute_log_fold_change(input_obj, ...)
+
+# S3 method for class 'eSVD'
+compute_log_fold_change(input_obj, seurat_obj = NULL, verbose = 0, ...)
 ```
 
 ## Arguments
 
 - input_obj:
 
-  `eSVD` object output from `compute_test_statistic` or
-  `compute_test_per_gene`. It must carry `case_mean`, `control_mean`,
-  `case_var` and `control_var` (named numeric vectors, one entry per
-  gene) and, in `param`, the individuals of each arm. The count matrix
-  and the posterior matrices are not needed, so an object built with
-  `eSVD(bool_diet = TRUE)` is accepted.
+  `eSVD` object on which `estimate_nuisance`, `compute_posterior` and
+  `compute_test_statistic` (or `compute_test_per_gene`) have been run.
+
+- ...:
+
+  Unused.
+
+- seurat_obj:
+
+  `NULL`, or the `Seurat` object the fit was built from. Needed only
+  when `input_obj` no longer holds `dat` and `covariates` (an object of
+  `eSVD(bool_diet = TRUE)`); the counts and covariates are then rebuilt
+  from it and checked against the fit, as `recompute_pvalue` does. It is
+  ignored when `input_obj` holds both.
 
 - verbose:
 
@@ -30,123 +43,140 @@ compute_log_fold_change(input_obj, verbose = 0)
 
 ## Value
 
-The `eSVD` object with two named numeric vectors added or replaced, one
-entry per gene in the order of `case_mean`: `log2fc_vec`, the log2 fold
-change (positive when expression is higher in the cases), and
-`log2fc_se_vec`, its standard error. A gene whose `case_mean` or
-`control_mean` is `NA`, as for the all-zero genes reinserted by
-`eSVD_helper`, is `NA` in both. A gene whose mean is not positive is
-also `NA` in both, with a warning.
+`input_obj` with two named numeric vectors added or overwritten, each
+with one entry per gene of the object in the order of `teststat_vec`:
+`log2fc_vec` (the centred log2 fold change, case over control) and
+`log2fc_se_vec` (its standard error, on the log2 scale); a gene that was
+not analysed is `NA` in both. Four entries of `param` are added or
+overwritten: `log2fc_shift` (the number subtracted from every fold
+change by the centring, in log2 units; `0` when there was none),
+`log2fc_null_method` (the estimator of the empirical null that
+`multtest` used, or `"none"`), `log2fc_design_kept` and
+`log2fc_design_dropped` (character vectors: the covariates that entered
+the individual-level design, and those dropped from it as dependent).
+The entry `log2fc_error`, which `eSVD` writes when its own call of this
+function stopped, is removed.
 
 ## Details
 
-**The estimate.** Write \\\bar m\_{1j}\\ and \\\bar m\_{0j}\\ for
-`case_mean` and `control_mean`: gene \\j\\'s posterior mean expression,
-averaged over the cells of each individual and then over the individuals
-of the arm. The fold change is \$\$\widehat{\beta}\_j = \log_2(\bar
-m\_{1j} / \bar m\_{0j}).\$\$
+**The fold change and the p-value are two different estimators.** The
+p-value of the package (`compute_pvalue`) comes from the Gamma-Poisson
+posterior and a Welch statistic on the individuals' posterior means. The
+pair computed here is Wald-like: an estimate and its standard error from
+a regression. `log2fc_vec / log2fc_se_vec` is therefore *not* the
+statistic behind the p-value, the two can disagree on a gene, and the
+package derives and stores no p-value from the pair.
 
-**The standard error.** Write \\v\_{1j}\\ and \\v\_{0j}\\ for `case_var`
-and `control_var`, the variances the Welch statistic divides by, and
-\\n_1\\, \\n_0\\ for the number of case and control *individuals*.
-Treating the two arms as independent, the delta method gives
-\$\$\widehat{\mathrm{SE}}(\widehat{\beta}\_j) = \frac{1}{\ln 2}
-\sqrt{\frac{v\_{1j}}{n_1 \bar m\_{1j}^2} + \frac{v\_{0j}}{n_0 \bar
-m\_{0j}^2}}.\$\$ Multiply by `log(2)` for the standard error of the
-natural-log fold change, which is the scale 'NEBULA' reports on. The
-standard error of the difference \\\bar m\_{1j} - \bar m\_{0j}\\ itself,
-the denominator of `teststat_vec`, is
-`sqrt(case_var / n1 + control_var / n0)`.
+The steps, for the individuals the test compared
+(`param$test_case_individuals` and `param$test_control_individuals`;
+cells of any other individual are not used):
 
-**What it is a standard error of.** The target is the log2 ratio of the
-arm-level mean expression, each arm mean being an average over
-individuals of their covariate- and depth-adjusted expression. The
-variance is divided by the number of individuals and never by the number
-of cells, so sequencing more cells from the same individuals does not
-shrink it. That is the property it shares with a pseudobulk analysis in
-'DESeq2' or 'dreamlet' and with the standard error 'NEBULA' reports for
-a subject-level predictor. Things to know when setting the numbers side
-by side:
+1.  Each cell's library size is the exponential of the covariates that
+    `compute_posterior` treated as the library, times their fitted
+    coefficients, read at the settings recorded in `param`. Unlike the
+    posterior, it is not floored at `library_min`.
 
-- It is a ratio of arithmetic means, as in 'DESeq2' and 'NEBULA'.
-  'dreamlet' reports a difference of mean log expression, which is a
-  different quantity whenever the two arms differ in spread.
+2.  Counts and library sizes are summed within each individual, and the
+    individual's log expression is the log of (count sum plus one half)
+    over the library sum. The half count keeps the logarithm finite for
+    an individual with no count; it attenuates the fold change of a very
+    sparse gene (more than about 95% zeros) toward zero.
 
-- Each arm's variance is the variance of a mixture over individuals,
-  \\v_g = \mathrm{mean}\_i(\bar V_i) + \mathrm{var}\_i(m_i)\\, where
-  \\m_i\\ and \\\bar V_i\\ are individual \\i\\'s average posterior mean
-  and variance. The first term is an average per-cell posterior
-  variance, is not divided by the number of cells, and is usually most
-  of \\v_g\\. The standard error is therefore larger, often several
-  times larger, than the standard deviation of the fold change when
-  individuals are resampled and the fit is held fixed.
+3.  The individual-level design holds a constant, the case indicator,
+    and every covariate that is constant within each tested individual.
+    A covariate that is, across the tested individuals, nearly a
+    combination of the columns before it is dropped with a warning; the
+    fold change is then not adjusted for it. A covariate that varies
+    within an individual is not in this design; it is adjusted for
+    through the library of step 1, which holds it when
+    `compute_posterior` was run with `bool_covariates_as_library = TRUE`
+    (the default). With `FALSE` such a covariate is in neither place:
+    the function warns, naming it, and the fold change is not adjusted
+    for it.
 
-- It treats the fitted factorization and the nuisance parameters as
-  known, as 'DESeq2' treats its dispersions. This matters most for a
-  gene whose estimated nuisance rate (`nuisance_vec`) is very large. The
-  posterior of such a gene concentrates on the fitted prediction, the
-  first term of \\v_g\\ tends to zero, and the standard error reflects
-  only how much the fitted predictions differ between individuals. It
-  can then be much smaller than the error in the fold change. Inspect
-  `nuisance_vec` before relying on an unusually small standard error.
+4.  One offset per individual (the median over genes of its
+    least-squares residuals) is removed, and the variance of a log
+    expression is modelled as \\\tau^2 + \phi / \mu\\, with \\\mu\\ the
+    fitted expected count, estimated across all genes.
 
-- Expression is adjusted for each cell's observed sequencing depth, so
-  the fold change is relative to total expression. If the genes that
-  differ between the arms make up a large share of the counts, every
-  gene's fold change is shifted by the same amount in the opposite
-  direction.
+5.  Each gene is fitted by weighted least squares with the inverse of
+    that variance as weights. The gene's residual variance is moderated
+    toward a smooth trend in its expression level (Smyth, 2004), and the
+    standard error is the square root of the usual weighted-regression
+    variance with the moderated residual variance.
 
-- `log2fc_vec / log2fc_se_vec` does not reproduce the p-value in
-  `pvalue_list`. That p-value comes from the statistic on the linear
-  scale, its Welch-Satterthwaite degrees of freedom, and an empirical
-  null fitted across genes.
+6.  The fold changes are centred: `multtest` fits the empirical null to
+    the ratios of fold change to standard error, and the null's mean
+    times the median standard error is subtracted from every fold
+    change. The standard errors are not changed. With fewer than 50
+    analysed genes there is no centring, and a warning says so.
 
-The fold change is a ratio of posterior means, which are shrunk toward
-the fitted low-rank prediction; it is therefore a shrunken estimate,
-closer in kind to the output of `lfcShrink` in 'DESeq2' than to an
-unshrunken maximum likelihood estimate.
+**What is estimated.** The fold change is the coefficient of the case
+indicator in a regression of *log* expression, so it estimates the
+difference between the arms of the mean log expression of an individual,
+adjusted for the individual-level covariates. This is not the log ratio
+of the arms' mean expression; the two agree only when the arms have the
+same individual-to-individual variance on the log scale.
+
+A gene with no count among the tested individuals enters no step and is
+`NA` in both vectors. The function stops when fewer than 10 genes have a
+count, when the design leaves no residual degree of freedom (individuals
+minus design columns), when the cohort would be refused a p-value (see
+`compute_test_statistic`), when `input_obj` names no case-control column
+(`initialize_esvd` was called with `case_control_variable = NULL`), and
+when the arms recorded by the test step no longer agree with
+`input_obj$case_control` or name an individual with no cell left.
+
+## References
+
+Smyth, G. K. (2004). Linear models and empirical Bayes methods for
+assessing differential expression in microarray experiments.
+*Statistical Applications in Genetics and Molecular Biology*, 3(1).
 
 ## Examples
 
 ``` r
-set.seed(10)
-sim <- generate_null(cell_per_person = 15, num_genes = 40,
-                     num_individuals = 8)
-esvd_obj <- initialize_esvd(dat = sim$obs_mat,
-                            covariates = sim$covariates,
-                            metadata_individual = sim$metadata_individual,
-                            case_control_variable = "CC",
-                            bool_intercept = TRUE,
-                            k = 2,
-                            lambda = 0.1)
-esvd_obj <- reparameterization_esvd_covariates(input_obj = esvd_obj,
-                                               fit_name = "fit_Init",
-                                               omitted_variables = "Log_UMI")
-esvd_obj <- opt_esvd(input_obj = esvd_obj,
-                     max_iter = 5,
-                     offset_variables = setdiff(colnames(esvd_obj$covariates), "CC"),
-                     fit_name = "fit_First",
-                     fit_previous = "fit_Init")
-esvd_obj <- reparameterization_esvd_covariates(input_obj = esvd_obj,
-                                               fit_name = "fit_First",
-                                               omitted_variables = "Log_UMI")
-esvd_obj <- estimate_nuisance(input_obj = esvd_obj)
-esvd_obj <- compute_posterior(input_obj = esvd_obj,
-                              alpha_max = 2 * max(sim$obs_mat))
-esvd_obj <- compute_test_statistic(input_obj = esvd_obj)
-# compute_test_statistic has already stored both vectors
-utils::head(cbind(log2fc = esvd_obj$log2fc_vec,
-                  se = esvd_obj$log2fc_se_vec))
-#>           log2fc        se
-#> gene_1 -1.315935 0.2917377
-#> gene_2 -1.752031 0.4640375
-#> gene_3  1.295652 0.9232678
-#> gene_4  1.636802 0.3983898
-#> gene_5 -1.413173 0.5682952
-#> gene_6  1.597469 0.2859912
-# the standard error on the natural-log scale
-utils::head(esvd_obj$log2fc_se_vec * log(2))
-#>    gene_1    gene_2    gene_3    gene_4    gene_5    gene_6 
-#> 0.2022172 0.3216463 0.6399605 0.2761428 0.3939122 0.1982340 
-esvd_obj <- compute_log_fold_change(input_obj = esvd_obj)
+# \donttest{
+if(requireNamespace("SeuratObject", quietly = TRUE)){
+  set.seed(10)
+  sim <- generate_null(cell_per_person = 15, num_genes = 60,
+                       num_individuals = 8)
+  meta_df <- data.frame(sim$covariates[, c("CC", "Sex", "Age")])
+  meta_df$Sex <- factor(meta_df$Sex)
+  meta_df$Individual <- sim$metadata_individual
+  rownames(meta_df) <- rownames(sim$obs_mat)
+  # Seurat rewrites "gene_1" as "gene-1" (with a warning); rename first
+  count_mat <- Matrix::t(sim$obs_mat)
+  rownames(count_mat) <- gsub("_", "", rownames(count_mat))
+  seurat_obj <- SeuratObject::CreateSeuratObject(counts = count_mat,
+                                                 meta.data = meta_df)
+
+  # eSVD() has already called the function; with the default
+  # bool_diet = TRUE the object no longer holds the counts, so a second
+  # call needs the Seurat object and gives the same two vectors
+  esvd_obj <- eSVD(batch_var_prefix = NULL,
+                   case_control_levels = c("0", "1"),
+                   case_control_var = "CC",
+                   categorical_vars = "Sex",
+                   id_var = "Individual",
+                   numerical_vars = "Age",
+                   seurat_obj = seurat_obj,
+                   k = 2,
+                   max_iter = 5)
+  esvd_obj <- compute_log_fold_change(esvd_obj, seurat_obj = seurat_obj)
+  print(utils::head(cbind(log2fc = esvd_obj$log2fc_vec,
+                          log2fc_se = esvd_obj$log2fc_se_vec)))
+  print(esvd_obj$param$log2fc_shift)
+  print(esvd_obj$param$log2fc_design_kept)
+}
+#>           log2fc log2fc_se
+#> gene1 -1.1494010 0.3634663
+#> gene2 -1.6539627 0.4209958
+#> gene3 -0.8939218 0.3603748
+#> gene4 -0.7770282 0.3756578
+#> gene5 -1.2354374 0.4089885
+#> gene6 -1.3108373 0.4077577
+#> [1] -0.1003684
+#> [1] "Age"   "Sex_1"
+# }
 ```

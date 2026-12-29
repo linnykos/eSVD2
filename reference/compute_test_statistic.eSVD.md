@@ -38,11 +38,10 @@ compute_test_statistic(
 `eSVD` object with added elements, each a named numeric vector with one
 entry per gene: `teststat_vec` (the Welch statistic), `case_mean` and
 `control_mean` (the mean over the individuals of each arm of their mean
-posterior expression), `case_var` and `control_var` (the variance of
-each arm, the two quantities the statistic divides by), and `log2fc_vec`
-and `log2fc_se_vec` (the log2 fold change and its standard error; see
-`compute_log_fold_change`). The individuals of each arm and
-`min_cells_per_individual` are recorded in `param`.
+posterior expression). The individuals of each arm and
+`min_cells_per_individual` are recorded in `param`. A log fold change
+that the object already had is removed, since it belongs to the earlier
+test; run `compute_log_fold_change` again.
 
 ## Examples
 

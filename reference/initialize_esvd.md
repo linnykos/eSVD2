@@ -30,22 +30,36 @@ initialize_esvd(
 - dat:
 
   Dataset (either `matrix` or `dgCMatrix`) where the \\n\\ rows
-  represent cells and \\p\\ columns represent genes. The rows and
-  columns of the matrix should be named.
+  represent cells and \\p\\ columns represent genes. The rows of the
+  matrix should be named. The columns must be: every gene needs a name
+  and no two genes may share one, since the later steps match the genes
+  by name. A matrix without column names, with a missing or empty one,
+  or with a duplicated one is an error that names the duplicated genes.
+  The entries are counts: a negative entry and an entry that is not a
+  whole number are each an error that gives the number of such entries
+  (`NA` entries are set to 0 first). The second check is exact, so
+  counts that carry rounding error need
+  [`round()`](https://rdrr.io/r/base/Round.html) first. This is the one
+  place the package checks the gene names, the sign and the whole
+  numbers; the later steps rely on it.
 
 - covariates:
 
   `matrix` object with \\n\\ rows with the same rownames as `dat` where
-  the columns represent the different covariates. Notably, this should
-  contain only numerical columns (i.e., all categorical variables should
-  have already been split into numerous indicator variables), and all
-  the columns in `covariates` will (strictly speaking) be included in
-  the eSVD matrix factorization model.
+  the columns represent the different covariates. The rows are matched
+  by position; row names that are those of `dat` in another order are an
+  error. Notably, this should contain only numerical columns (i.e., all
+  categorical variables should have already been split into numerous
+  indicator variables), and all the columns in `covariates` will
+  (strictly speaking) be included in the eSVD matrix factorization
+  model.
 
 - metadata_individual:
 
   `factor` vector of length \\n\\ that denotes which cell originates
-  from which individual.
+  from which individual. It is matched to the rows of `dat` by position.
+  If it is named by the row names of `dat` in another order, that is an
+  error; any other names are ignored.
 
 - bool_intercept:
 
@@ -86,7 +100,8 @@ initialize_esvd(
   (Optional) vector of length \\n\\ with values strictly 0 or 1 that
   denotes if a cell is from cases or controls. By default, this is set
   to `NULL` since the code will extract this information from
-  `covariates`.
+  `covariates`. It is matched to the rows of `dat` by position, with the
+  same check of its names as `metadata_individual`.
 
 - verbose:
 

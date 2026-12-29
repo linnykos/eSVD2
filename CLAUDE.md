@@ -57,7 +57,9 @@ individual, summarize case and control groups as Gaussian mixtures,
 Welch two-sample statistic) → `compute_pvalue` (Welch df → t-to-z
 transform → `locfdr` empirical null → BH). `compute_test_per_gene` is a
 memory-lean alternative that fuses the last three steps in a per-gene
-loop.
+loop. Since 1.3.0 `compute_log_fold_change` runs after the p-values and
+adds a Wald-like log2 fold change and SE from a donor-level weighted
+regression; the p-value stays the posterior-based one.
 
 ## Repository Layout
 
@@ -66,25 +68,28 @@ everyone.
 
 | Path | What it is |
 |----|----|
-| `R/` | Package R source. Pipeline order: `format_covariates.R` → `initialization.R` → `optimization.R`(+`optimization_helper.R`) → `reparameterization.R` → `nuisance.R` → `posterior.R` → `compute_test_statistic.R` → `compute_pvalue.R`(+`multtest.R`). `eSVD.R` is the end-to-end wrapper; `compute_test_per_gene.R` is the low-memory fused path. |
+| `R/` | Package R source (development branch: `kevin`). Pipeline order: `format_covariates.R` → `initialization.R` → `optimization.R`(+`optimization_helper.R`) → `reparameterization.R` → `nuisance.R` → `posterior.R` → `compute_test_statistic.R` → `compute_pvalue.R`(+`multtest.R`). `eSVD.R` is the end-to-end wrapper; `compute_test_per_gene.R` is the low-memory fused path. `compute_log_fold_change.R` is the reported log2 fold change and its SE (the port of `donor_wls@esvd_nofloor`, run last by [`eSVD()`](https://linnykos.github.io/eSVD2/reference/eSVD.md), which turns an error of that step into a warning and an `NA` pair). |
 | `src/` | C++ backend (Rcpp + RcppEigen + BH). `data_loader.*` (dense/sparse iteration), `distribution.h`/`family*.cpp` (7 exponential families), `constrained_newton.cpp` (line-searched Newton), `optimization.cpp` (`opt_x`/`opt_yz`), `gamma_rate.cpp` (overdispersion MLE via Boost Newton–Raphson). |
 | `inst/include/` | `eSVD2.h`, exposed for `LinkingTo`. |
 | `man/`, `NAMESPACE` | roxygen2-generated — never hand-edit. |
 | `data/` | Shipped reference gene lists (`gandal_df`, `housekeeping_df`, `sfari_df`, `velmeshev_gene_df`). |
 | `tests/testthat/` | testthat suite. Fixtures live in `tests/assets/` and are loaded with `load("../assets/...")`. |
 | `vignettes/` | `eSVD2.Rmd` (self-contained toy runs), `asd.Rmd` / `asd-preprocess.Rmd` (need external downloads; heavy chunks are `eval = FALSE`). |
-| `additional_context/` | Reference PDFs + `summary.md` index + `CRAN_READINESS.md` (audit) + `UNIT_TEST_PLAN.md` (proposed test suite) + `OVERDISPERSION_BRAINSTORM.md` (options for bounding the nuisance rate) + `version_comparison/` and `overdispersion_brainstorm/` (simulation scripts and their summary tables). **Excluded from the CRAN tarball** via `.Rbuildignore`. |
+| `additional_context/` | Reference PDFs + `summary.md` index + `CRAN_READINESS.md` (audit) + `UNIT_TEST_PLAN.md` (proposed test suite) + `OVERDISPERSION_BRAINSTORM.md` (options for bounding the nuisance rate) + `version_comparison/` and `overdispersion_brainstorm/` (simulation scripts and their summary tables) + `2026-11-07_std-exploration/` (the Wald-usable logFC/SE study for Was2CoDE’s Figure 4; its `README.md` is the design memo, `summary_claude.html` the result) + `2026-11-12_beyond-score/` with its writeup `2026-11-12_autoresearch_beyond-score_claude.Rmd` / `.html` (every rule of the two autoresearch loops rerun on a third bank with strong confounders, sparse genes and replicate cohorts, with DESeq2 and library-size comparisons) + `2026-11-15_gabitto/` (the Gabitto cohort split into two donor-disjoint halves, twice, each half fitted and every rule compared between the halves; its writeup is `2026-11-15_gabitto-split-half_claude.Rmd` / `.html` inside the folder) + `2026-11-16_green/` (the same study on the Green cohort, 428 donors, with a diagnosis of why `donor_wls` trails `raw` there; its writeup is `2026-11-16_green-split-half_claude.Rmd` / `.html` inside the folder) + `2026-11-16_beyond-score/` with its writeup `2026-11-16_autoresearch_beyond-score_claude.Rmd` / `.html` (the second version of the beyond-score report: every rule on a fourth bank shaped like the two real cohorts and fitted at rank 5 and rank 30, the two real cohorts beside the four banks, and the final recommendation on the reported logFC and SE) + `test-plan_2026-12-04_donor-wls.md` with its probe scripts `test-plan_2026-12-04_donor-wls_probe_claude.R` and `..._probe2_claude.R` (the unit-test plan for porting `donor_wls@esvd_nofloor` into `R/`, written before the code; it states the estimator in formulas and holds the decisions of the port, resolved and open; Kevin’s answers to each review pass are kept beside it as `2026-12-05_test-plan-donor-wls_decisions_round1.txt` and `..._round2.txt`; after round 2 no question is open) + `red-set_2026-12-05_donor-wls.md` (Phase 3 of that plan: the tests written before the port, the interface they fix, what fails, the findings with Kevin’s answers folded in, and the test edits those answers call for; his answers are kept as `2026-12-05_test-plan-donor-wls_decisions_round3.txt`) with `2026-12-05_donor-wls-trial-port/` (an unreviewed trial port used only to check the tests; not sourced by the package, and superseded by `R/compute_log_fold_change.R`) + `phase4_2026-12-05_donor-wls.md` (Phase 4 of that plan: what was written in `R/`, the suite and check results, the revert checks, the code review, the decisions V3 to V8 with Kevin’s answers folded in, kept as `2026-12-05_test-plan-donor-wls_decisions_round4.txt`, and the round-4 status) + `test-plan_2026-12-05_donor-wls-phase5.md` with its probe script `test-plan_2026-12-05_donor-wls-phase5_probe_claude.R` (Phase 5 of that plan: the adversarial pass on the port, filed as a new plan with decisions E1 to E10; Kevin’s answers are folded in and kept as `2026-12-05_test-plan-donor-wls_decisions_round5.txt`; its last sections give what was built, the review decisions R1 to R4 with the answers kept as `2026-12-29_test-plan-donor-wls_decisions_round6.txt`, and the decisions S1 and S2 with the answers kept as `2026-12-29_test-plan-donor-wls_decisions_round7.txt`; no question is open) + `AUTORESEARCH_LFC-SE_MEMO_claude.md` (round-1 alignment memo for the autoresearch loop on the reported logFC and SE; the agreed version is `autoresearch_lfcse/notes/MEMO_claude.md`). **Excluded from the CRAN tarball** via `.Rbuildignore`. |
 | `oldcode/` | Superseded code, kept for reference; `.Rbuildignore`d. |
+| `autoresearch_lfcse/` | Autoresearch loop on the reported logFC and SE: one trial file (`report_rule_claude.R`), a fixed scorer and bank builder under `harness/`, and `notes/` (`MEMO_claude.md` is the agreed design, `BANK.md` the bank as built). Read its `README.md` first. Tracked in git, `.Rbuildignore`d; `output/` is `.gitignore`d. |
+| `autoresearch_lfcse2/` | Second autoresearch loop on the reported logFC and SE, restricted to rules that use the fitted embedding (explicitly or through the posterior), on a bank with donor-level cell states (`lfcse-bank-2`). Same layout as `autoresearch_lfcse/`; read its `README.md` first, then `notes/MEMO_claude.md` (design, with the decisions Claude made for Kevin to confirm) and `notes/BANK.md`. Tracked in git, `.Rbuildignore`d; `output/` is `.gitignore`d. |
 
 **`.gitignore` vs `.Rbuildignore`.** These are deliberately different.
 `.gitignore` keeps build artifacts and session state out of *git
 history*. `.Rbuildignore` keeps collaboration material out of the *CRAN
 tarball* — `additional_context/`, `CLAUDE*.md`, `HISTORY_*.md`,
-`brainstorming_*.md`, `.claude/`, `.githooks/`, `oldcode/` are all
-tracked on GitHub but must never ship to CRAN. `docs/` (the rendered
-pkgdown site) is in both: it is `.gitignore`d here and rebuilt from the
-sources. **When you add a new top-level file or folder, decide
-explicitly which of the two it belongs in.**
+`brainstorming_*.md`, `.claude/`, `.githooks/`, `oldcode/`,
+`autoresearch_lfcse/`, `autoresearch_lfcse2/` are all tracked on GitHub
+but must never ship to CRAN. `docs/` (the rendered pkgdown site) is in
+both: it is `.gitignore`d here and rebuilt from the sources. **When you
+add a new top-level file or folder, decide explicitly which of the two
+it belongs in.**
 
 ## External Locations
 
@@ -105,6 +110,13 @@ everyone are fine here.
 | `PAPER_DATA` | Downloaded public datasets used by the vignettes and the paper (Adams GSE136831, Habermann GSE135893, Smillie, Velmeshev). Large; never tracked in git. | per-person copy |
 | `OVERDISPERSION_WIKI` | Wiki on estimating overdispersion from single-cell data (estimators, count models, packages; about 100 pages with cited sources). Consulted for `additional_context/OVERDISPERSION_BRAINSTORM.md`. Belongs to another collaboration: **read only from this project.** | shared storage |
 | `WAS2CODE_REPO` | Clone of the Was2CODE project (Tati collaboration). Source of `R/esvd_helper.R`, the cohort-filtering wrapper being imported into `eSVD2` as §2.17 of `UNIT_TEST_PLAN.md`. Not required to develop the package once the file is imported. | per-person copy |
+| `WAS2CODE_ANALYSIS_REPO` | Clone of the Was2CoDE *analysis* repository (Tati collaboration): Kevin’s Writeup50 (Figure 4 from summary statistics, the Wald-SE memo) and the per-cohort DE tables it reads. Consulted by `additional_context/2026-11-07_std-exploration/`. **Read only from this project.** | per-person copy |
+| `LFCSE_BANK` | The banks of the two autoresearch loops, one folder each under the same root: `lfcse-bank-1` of `autoresearch_lfcse/` (288 simulated cohort pairs, about 1 GB) and `lfcse-bank-2` of `autoresearch_lfcse2/` (576 simulated cohorts), every cohort fitted by eSVD2 1.2.0. The same root holds `lfcse-bank-3` (216 examples of two replicate cohorts, built by `additional_context/2026-11-12_beyond-score/01_build-bank_claude.R`), `lfcse-bank-4` (88 examples of two replicate cohorts, each fitted at rank 5 and at rank 30, built by `additional_context/2026-11-16_beyond-score/01_build-bank_claude.R`) and `lfcse-beyond-score/` (per-gene results of every rule on the four banks). Root is the environment variable `ESVD2_BANK_DIR`, default `tools::R_user_dir("eSVD2", "cache")`. Regenerable with each loop’s `harness/prepare_claude.R`; never tracked in git and never kept in a cloud-synced folder. | per-person copy |
+| `GABITTO_COUNTS` | The cleaned Gabitto (SEA-AD) microglia counts of the Was2CoDE analysis, `Writeup43_gabitto_cleaned_only-counts.RData` (41,187 nuclei, 80 donors, 5,256 genes). Read by `additional_context/2026-11-15_gabitto/`. **Read only from this project.** | per-person copy |
+| `GABITTO_SPLIT_OUT` | Output of the Gabitto split-half study: the two donor splits, the four diet eSVD fits of 1.2.0, each fit’s rule results, the evaluation and its figures. Regenerable with the numbered scripts of `additional_context/2026-11-15_gabitto/` (about 40 minutes per fit). Never tracked in git. | per-person copy |
+| `GREEN_COUNTS` | The cleaned Green (ROSMAP) microglia counts of the Was2CoDE analysis, `Writeup43_green_cleaned_only-counts.RData` (81,625 nuclei, 428 donors, 5,256 genes). Read by `additional_context/2026-11-16_green/`. **Read only from this project.** | per-person copy |
+| `GREEN_SPLIT_OUT` | Output of the Green split-half study: the two donor splits, the four diet eSVD fits of 1.2.0, each fit’s rule results, the evaluation and its figures. Regenerable with the numbered scripts of `additional_context/2026-11-16_green/` (66 to 83 minutes per fit; no more than two fits at once on a 32 GB machine). Never tracked in git. | per-person copy |
+| `TATI_ESVD_OUT` | Tati’s fitted eSVD-DE objects for the four microglia cohorts (Prater, Gabitto, Sun, Green; Writeups 44 to 47), diet objects of 1.2.0. Read by `01_real-data-checks_claude.R` of the SE exploration. **Read only from this project.** | per-person copy |
 
 Git remote (same for everyone): `https://github.com/linnykos/eSVD2.git`.
 pkgdown site (same for everyone): <https://linnykos.github.io/eSVD2/>.

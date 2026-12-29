@@ -89,19 +89,15 @@ The input `eSVD` object with:
 
 - `control_mean` — control Gaussian means per gene.
 
-- `case_var`, `control_var` — the variance of each arm, the two
-  quantities the statistic divides by.
-
-- `log2fc_vec`, `log2fc_se_vec` — the log2 fold change and its standard
-  error; see `compute_log_fold_change`.
-
 - `pvalue_list` — list with `df_vec`, `fdr_vec`, `gaussian_teststat`,
   `log10pvalue`, `method`, `null_mean`, `null_sd`; see `compute_pvalue`.
 
 The individuals of each arm are recorded in `param`, as
 `compute_test_statistic` does, and so are the settings of the posterior,
 under the names `compute_posterior` uses (`posterior_alpha_max` and so
-on). Calling the function again overwrites them.
+on). Calling the function again overwrites them. A log fold change that
+the object already had is removed, since it belongs to the earlier test;
+run `compute_log_fold_change` again.
 
 ## Examples
 

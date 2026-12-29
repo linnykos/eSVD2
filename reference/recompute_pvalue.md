@@ -5,9 +5,12 @@ an analysis and does not depend on the cap on the nuisance rate; see
 `estimate_nuisance`. This function takes a fitted and tested `eSVD`
 object, applies another `cap_multiplier` to the maximum-likelihood rates
 stored on it, and repeats what comes after the rates: the posterior, the
-test statistic, the log2 fold change and the p-values. Nothing is
-estimated again, and every other setting is the one recorded in
-`input_obj$param` when the object was built.
+test statistic and the p-values. Nothing is estimated again, and every
+other setting is the one recorded in `input_obj$param` when the object
+was built. The log2 fold change and its standard error (see
+`compute_log_fold_change`) do not depend on the nuisance rate and are
+kept as they are, unless the arms of the object were changed since the
+last test, in which case they are removed with a warning.
 
 ## Usage
 
@@ -41,8 +44,7 @@ recompute_pvalue(input_obj, cap_multiplier, seurat_obj = NULL, verbose = 0)
 
 ## Value
 
-The `eSVD` object with `teststat_vec`, `case_mean`, `control_mean`,
-`case_var`, `control_var`, `log2fc_vec`, `log2fc_se_vec` and
+The `eSVD` object with `teststat_vec`, `case_mean`, `control_mean` and
 `pvalue_list` replaced, and, in the fit named by `latest_Fit`,
 `nuisance_vec`, `nuisance_status` and the posterior matrices (if the
 object had them) replaced. `param$nuisance_cap_multiplier`,

@@ -31,7 +31,7 @@ processed data differs from the paper’s.
 
 The fit takes about 30 minutes on one core, so the chunks that need it
 are not run when the site is built (`eval = FALSE`); their output is
-pasted in from a run on 2026-09-30 with eSVD2 1.2.0, and the figures are
+pasted in from a run on 2026-12-29 with eSVD2 1.3.0, and the figures are
 pre-rendered. The chunks that only need the packages do run.
 
 | Stage | What it does | Functions |
@@ -174,7 +174,7 @@ The result is an `eSVD` object. With the default `bool_diet = TRUE` it
 holds the final fit (`fit_Second`: the latent vectors, the coefficients
 and the per-gene nuisance estimates), the per-gene results, and `param`,
 the record of every setting, but not the counts or the covariates. It is
-about 17 Mb in memory. `gene_status` says which genes were analyzed;
+about 16 Mb in memory. `gene_status` says which genes were analyzed;
 here every gene was, because the preprocessing already removed the
 all-zero genes.
 
@@ -186,8 +186,7 @@ table(eSVD_obj$gene_status)
 
      [1] "param"         "latest_Fit"    "case_control"  "individual"   
      [5] "fit_Second"    "teststat_vec"  "case_mean"     "control_mean" 
-     [9] "case_var"      "control_var"   "log2fc_vec"    "log2fc_se_vec"
-    [13] "pvalue_list"   "gene_status"  
+     [9] "pvalue_list"   "log2fc_vec"    "log2fc_se_vec" "gene_status"  
 
     analyzed all_zero 
         6599        0 
@@ -196,13 +195,13 @@ table(eSVD_obj$gene_status)
 
 [`eSVD2::report_results()`](https://linnykos.github.io/eSVD2/reference/report_results.md)
 collects the results into a data frame with one row per gene: the log2
-fold change (`logFC`, the log2 of the ratio of the case donors’ mean to
-the control donors’ mean), its standard error (`logFC_se`), the p-value
-on three scales (`log10pvalue` is minus its log10, which keeps the
-ranking when `pvalue` underflows to 0), the Benjamini-Hochberg adjusted
-p-value (`pvalue_adj`) and `nuisance_status`, what the over-dispersion
-estimate did with the gene (see the diagnostics section). Ranking by
-`log10pvalue` gives the most significant genes.
+fold change of ASD over control (`logFC`) and its standard error
+(`logFC_se`), the p-value on three scales (`log10pvalue` is minus its
+log10, which keeps the ranking when `pvalue` underflows to 0), the
+Benjamini-Hochberg adjusted p-value (`pvalue_adj`) and
+`nuisance_status`, what the over-dispersion estimate did with the gene
+(see the diagnostics section). Ranking by `log10pvalue` gives the most
+significant genes.
 
 ``` r
 
@@ -213,63 +212,83 @@ sum(result_df$pvalue_adj <= 0.05)
 ```
 
                   genes  logFC logFC_se log10pvalue   pvalue pvalue_adj nuisance_status
-    TTF2           TTF2 -0.815    0.259        9.51 3.11e-10   2.05e-06          capped
-    CIRBP         CIRBP -0.540    0.181        8.89 1.29e-09   4.24e-06          capped
-    SLITRK4     SLITRK4  0.579    0.223        8.68 2.11e-09   4.64e-06          capped
-    LINC00657 LINC00657  0.496    0.205        7.81 1.55e-08   2.55e-05          capped
-    ATP2B1       ATP2B1  0.233    0.105        7.29 5.17e-08   6.23e-05       estimated
-    SERINC1     SERINC1  0.429    0.189        7.25 5.66e-08   6.23e-05          capped
-    QTRT1         QTRT1 -0.633    0.247        7.06 8.68e-08   8.19e-05          capped
-    GABRG2       GABRG2  0.412    0.187        6.90 1.26e-07   1.04e-04       estimated
-    SSX2IP       SSX2IP  0.295    0.137        6.79 1.63e-07   1.19e-04          capped
-    FAM171B     FAM171B  0.308    0.143        6.70 1.98e-07   1.30e-04          capped
-    CAMK2N1     CAMK2N1  0.486    0.207        6.56 2.75e-07   1.48e-04       estimated
-    MX2             MX2 -1.392    0.533        6.54 2.90e-07   1.48e-04          capped
-    DPYSL2       DPYSL2  0.221    0.106        6.54 2.91e-07   1.48e-04       estimated
-    GABRB2       GABRB2  0.264    0.129        6.46 3.47e-07   1.64e-04       estimated
-    SAT2           SAT2 -0.659    0.267        6.29 5.10e-07   2.12e-04          capped
+    TTF2           TTF2 -0.619    0.141        9.48 3.32e-10   2.19e-06          capped
+    CIRBP         CIRBP -0.478    0.165        8.90 1.25e-09   4.13e-06          capped
+    SLITRK4     SLITRK4  0.633    0.217        8.67 2.13e-09   4.69e-06          capped
+    LINC00657 LINC00657  0.565    0.243        7.80 1.58e-08   2.60e-05          capped
+    ATP2B1       ATP2B1  0.336    0.108        7.27 5.36e-08   6.38e-05       estimated
+    SERINC1     SERINC1  0.427    0.206        7.24 5.80e-08   6.38e-05          capped
+    QTRT1         QTRT1 -0.572    0.238        7.06 8.72e-08   8.22e-05          capped
+    GABRG2       GABRG2  0.474    0.161        6.90 1.27e-07   1.05e-04       estimated
+    SSX2IP       SSX2IP  0.372    0.105        6.78 1.65e-07   1.21e-04          capped
+    FAM171B     FAM171B  0.389    0.122        6.70 2.01e-07   1.33e-04          capped
+    CAMK2N1     CAMK2N1  0.511    0.236        6.55 2.80e-07   1.45e-04       estimated
+    MX2             MX2 -1.173    0.431        6.55 2.84e-07   1.45e-04          capped
+    DPYSL2       DPYSL2  0.303    0.122        6.54 2.85e-07   1.45e-04       estimated
+    GABRB2       GABRB2  0.397    0.144        6.45 3.59e-07   1.69e-04       estimated
+    GLRA3         GLRA3  0.509    0.156        6.29 5.18e-07   2.18e-04       estimated
 
-    [1] 243
+    [1] 244
 
-243 of the 6,599 genes are significant at FDR 0.05 (336 at FDR 0.10).
+244 of the 6,599 genes are significant at FDR 0.05 (336 at FDR 0.10).
 The most significant gene, `TTF2`, is lower in the ASD donors by a
-factor of about 1.8 (a log2 fold change of -0.81); 22 of the 30 most
-significant genes are higher in ASD. Notice the last column: most of the
-top genes had their over-dispersion capped, which the diagnostics
+factor of about 1.5 (a log2 fold change of -0.62), and 22 of the 30 most
+significant genes are higher in ASD. Notice the last column: 8 of the
+top 10 genes had their over-dispersion capped, which the diagnostics
 section returns to.
 
 ## The log fold change and its standard error
 
-From version 1.2.0 every analysis reports, for each gene, the log2 fold
-change between the case and the control donors and a standard error for
-it. Both are stored on the object as `eSVD_obj$log2fc_vec` and
-`eSVD_obj$log2fc_se_vec`, and
-[`report_results()`](https://linnykos.github.io/eSVD2/reference/report_results.md)
-copies them into `logFC` and `logFC_se`. Three things to know about the
-standard error:
+The last step of
+[`eSVD_helper()`](https://linnykos.github.io/eSVD2/reference/eSVD_helper.md),
+[`eSVD2::compute_log_fold_change()`](https://linnykos.github.io/eSVD2/reference/compute_log_fold_change.md),
+stores the log2 fold change of each gene as `eSVD_obj$log2fc_vec` and
+its standard error as `eSVD_obj$log2fc_se_vec`. It sums each donor’s
+counts and fitted library sizes, and regresses the log of the donor’s
+expression on the diagnosis and on the covariates that are constant
+within a donor. The unit of the regression is therefore the donor, as in
+a pseudobulk analysis. `param` records what the step did.
 
-- It is a delta-method standard error of
-  `log2(case_mean / control_mean)`, built from the two per-arm variances
-  that the test statistic divides by, and it is divided by the number of
-  **donors** in each arm, not the number of cells. That puts it on the
-  same footing as the standard error of a pseudobulk method such as
-  DESeq2, dreamlet or NEBULA.
-- `logFC / logFC_se` is not the statistic behind `pvalue`. The test is
-  computed on the linear scale and calibrated with an empirical null
-  across genes, so a gene’s p-value and its fold-change interval do not
-  have to agree exactly.
-- It accounts for the variation between donors and within donors given
-  the fit, but not for the uncertainty of the fit itself. See
-  [`?eSVD2::compute_log_fold_change`](https://linnykos.github.io/eSVD2/reference/compute_log_fold_change.md)
-  for the details.
+``` r
+
+eSVD_obj$param$log2fc_design_kept
+eSVD_obj$param$log2fc_shift
+```
+
+    [1] "age"          "sex_F"        "Capbatch_CB4"
+
+    [1] -0.1053362
+
+Age, sex and the indicator of capture batch CB4 are constant within
+every donor, so the regression adjusts for them directly. The other
+capture batches vary within at least one donor, and they are adjusted
+for through the library size. The second number is the centering: the
+empirical null of the ratios `logFC / logFC_se` had a negative mean, so
+0.105 was added to every fold change.
+
+Three things to know when reading the two columns:
+
+- **The fold change and the p-value are two different estimators.** The
+  p-value comes from the Gamma-Poisson posterior and a Welch statistic
+  on the donors’ posterior means, whereas the fold change and its
+  standard error come from the regression. `logFC / logFC_se` is not the
+  statistic behind `pvalue`, and the package derives no p-value from it.
+- The fold change is a difference between the arms in the mean *log*
+  expression of a donor. It equals the log ratio of the arms’ mean
+  expression only when donors vary equally in the two arms on the log
+  scale.
+- Neither column depends on the over-dispersion estimate or its cap, so
+  [`eSVD2::recompute_pvalue()`](https://linnykos.github.io/eSVD2/reference/recompute_pvalue.md)
+  leaves both as they are.
+
+See
+[`?eSVD2::compute_log_fold_change`](https://linnykos.github.io/eSVD2/reference/compute_log_fold_change.md)
+for each step of the regression.
 
 The first figure draws the standard error against the gene’s mean count,
-colored by `nuisance_status`. The standard error falls with the mean
-count, from about 10 on the log2 scale for the rarest genes to about 0.1
-for the most expressed, and at a given count it depends little on
-whether the rate was estimated or capped. The genes at the boundary (no
-finite maximum-likelihood rate) have a larger standard error for their
-count than the others.
+colored by `nuisance_status`. The median standard error falls from 0.41
+in the lowest fifth of the genes by mean count to 0.15 in the highest
+fifth.
 
 ``` r
 
@@ -301,16 +320,13 @@ The second figure is a forest plot of the 30 most significant genes: the
 log2 fold change with an interval of plus or minus two standard errors,
 with the genes that Gandal et al. (2022) found differentially expressed
 in bulk ASD cortex in a different color. Eleven of the 30 are Gandal et
-al. genes. For these 30 genes the interval excludes zero, but that is
-not true of the significant genes as a whole: for 87 percent of the 243
-genes at FDR 0.05, the interval of plus or minus two standard errors
-covers zero. The two answer different questions. The p-value comes from
-the Welch statistic after the empirical null has recentered and rescaled
-it across genes (here the null was estimated to have mean -0.15 and
-standard deviation 0.42 on the Gaussian scale, so the statistics are
-spread more tightly than a standard normal and the calibration makes
-more genes significant), while the interval takes the fold change and
-its standard error at face value.
+al. genes, and the interval excludes zero for 25 of the 30. Across all
+244 genes at FDR 0.05, the fold change always has the sign of the Welch
+statistic, but the interval excludes zero for only 128 of them (52
+percent). Part of this gap comes from the calibration of the p-value.
+The empirical null of the Gaussianized Welch statistics has a standard
+deviation of 0.42, and dividing by it makes more genes significant,
+whereas the interval has no such rescaling.
 
 ``` r
 
@@ -354,7 +370,7 @@ errors
 
 To visualize the p-values, we plot a volcano plot where the x-axis is
 the stored log2 fold change and the y-axis the negative log10 p-value.
-The dotted horizontal line is the p-value at the FDR cutoff of 0.05.
+The dashed horizontal line is the p-value at the FDR cutoff of 0.05.
 
 To give the volcano plot some biological interpretation, we mark the
 genes found in Gandal et al. (see
@@ -362,8 +378,8 @@ genes found in Gandal et al. (see
 based on bulk sequencing of brain regions, where possibly many cell
 types are involved in the DEG analysis. Nonetheless, we would expect a
 good number of the DEGs of Gandal et al. to be highly significant in our
-analysis, which is what the volcano plot shows: 83 of the 1,322 Gandal
-et al. genes present are significant at FDR 0.05 (6.3 percent, against
+analysis, which is what the volcano plot shows: 84 of the 1,322 Gandal
+et al. genes present are significant at FDR 0.05 (6.4 percent, against
 3.7 percent of all genes), and 11 of the 30 most significant genes are
 among them.
 
@@ -468,17 +484,17 @@ eSVD_obj$param$nuisance_num_capped
 ```
 
     estimated    capped  boundary    failed 
-         1767      4576       256         0 
+         1770      4573       256         0 
 
-    [1] 4832
+    [1] 4829
 
-**On this cohort the cap acts on most genes**: 4,576 are capped and 256
+**On this cohort the cap acts on most genes**: 4,573 are capped and 256
 are at the boundary, 73 percent of the genes, where in the simulated
 data on which the default of 10 was chosen about 11 percent were. The
 share falls with expression, from about 80 percent in the lowest third
 of the genes by mean count to 60 percent in the highest third, and the
-boundary genes are almost all lowly expressed. Among the 243 significant
-genes, 164 are capped or at the boundary. In other words, around a
+boundary genes are almost all lowly expressed. Among the 244 significant
+genes, 165 are capped or at the boundary. In other words, around a
 rank-30 fit the counts of most of these genes are close to Poisson, and
 it is the cap rather than the likelihood that sets their rate. Whether
 the default cap is right for a cohort like this, or whether a smaller
@@ -528,13 +544,13 @@ The same rates against each gene’s sparsity (the share of cells with a
 zero count)
 
 The pattern here is not the one the diagnostic asks for. The genes at
-the cap are the well-expressed ones, and every one of the ten most
-significant genes is at the cap; the genes below the line are the rarely
-expressed ones, whose rate falls with the mean count. The estimate is in
-units of the gene’s median library size, which is tiny for a gene seen
-in few cells, so those low rates are the genes for which the counts do
-carry information about the over-dispersion. The message of the three
-plots is that the choice of `cap_multiplier` matters on this cohort.
+the cap are found at every level of expression rather than among the
+sparse genes alone, and they include 8 of the 10 most significant genes.
+The genes below the line are of two kinds: well-expressed genes, about
+40 percent of the highest third, and the rarest genes, those with a mean
+count near or below 0.001, whose rates are the lowest of all. The
+message of the three plots is that the choice of `cap_multiplier`
+matters on this cohort.
 
 **The fitted count against the observed count.** In
 [`eSVD2::plot_fitted_vs_observed()`](https://linnykos.github.io/eSVD2/reference/plot_fitted_vs_observed.md)
@@ -559,7 +575,7 @@ mean(plot1$data$bool_outside)
 plot(plot1)
 ```
 
-    [1] 0.01612
+    [1] 0.01614
 
 ![Fitted against observed counts for 50,000 random cell-gene pairs; red
 points are beyond 3 standard deviations](fitted_vs_observed.png)
@@ -572,15 +588,15 @@ gene, and `bool_draw_bars = TRUE` adds each point’s interval of 3
 standard deviations around its fit. Bars that are too short to reach the
 line mean the over-dispersion is underestimated for that gene; bars that
 reach far past it for nearly every point mean it is overestimated. Here
-we draw the two most significant genes, the most expressed housekeeping
-gene and the most significant gene whose rate was capped.
+we draw the two most significant genes (both capped), the most
+significant gene whose rate was not capped, and the most expressed
+housekeeping gene.
 
 ``` r
 
-capped_genes <- result_df$genes[result_df$nuisance_status %in%
-                                  c("capped", "boundary")]
+estimated_genes <- result_df$genes[result_df$nuisance_status == "estimated"]
 hk_top <- hk_genes[which.max(fit$gene_mean_count_vec[hk_genes])]
-genes_panel <- c(result_df$genes[1:2], hk_top, capped_genes[1])
+genes_panel <- c(result_df$genes[1:2], estimated_genes[1], hk_top)
 genes_panel
 plot1 <- eSVD2::plot_fitted_vs_observed(input_obj = eSVD_obj,
                                         seurat_obj = asd,
@@ -637,13 +653,13 @@ do.call(rbind, cap_summary)
 ```
 
       cap_multiplier num_capped num_fdr05 cor_teststat
-    1              1       6537       516    0.9715284
-    2             10       4832       243    1.0000000
-    3            Inf          0       307    0.8807407
+    1              1       6538       516    0.9715304
+    2             10       4829       244    1.0000000
+    3            Inf          0       304    0.8813190
 
-With `cap_multiplier = 1` nearly every gene is capped (6,537) and 516
-genes are significant at FDR 0.05. Without a cap 307 are, but only 143
-of those are among the 243 of the default, and the Welch statistics
+With `cap_multiplier = 1` nearly every gene is capped (6,538) and 516
+genes are significant at FDR 0.05. Without a cap 304 are, but only 142
+of those are among the 244 of the default, and the Welch statistics
 correlate at 0.88 with the default’s. The number of discoveries is
 therefore not monotone in the cap, and the set of discoveries moves with
 it. In the simulations behind the default, the false discoveries were
@@ -855,6 +871,9 @@ case and the control individuals.
 turns it into a p-value with Welch degrees of freedom, maps it to a
 Gaussian scale, fits an empirical null across genes (`locfdr`), and
 adjusts with Benjamini-Hochberg.
+[`eSVD2::compute_log_fold_change()`](https://linnykos.github.io/eSVD2/reference/compute_log_fold_change.md)
+runs last and has no tuning parameter of its own. It uses the library
+size of the posterior, without the floor `library_min`.
 
 - `min_cells_per_individual` (3): an individual with fewer cells is an
   error at the test, not a silently noisy statistic.
@@ -877,7 +896,8 @@ adjusts with Benjamini-Hochberg.
   on its own; pass the Seurat object to them, and the counts and
   covariates are rebuilt and checked against the fit.
 - `intermediate_save` (`NULL`): a file path at which the object is saved
-  after each stage, for a run that may not finish.
+  after each stage, for a run that may not finish. The last save is
+  after the p-values and before the fold change.
 - `verbose` (0): `1` prints the stage being run, `2` the iterations
   within it.
 
@@ -905,9 +925,9 @@ adjusts with Benjamini-Hochberg.
   and then the posterior and the test. The package vignette [eSVD-DE
   Overview](https://linnykos.github.io/eSVD2/articles/eSVD2.html) runs
   those calls one at a time on simulated data. We ran that pipeline on
-  this cohort as well, with the same settings: its Welch statistics
-  correlate with the wrapper’s at 0.9999, and 243 of its 245 genes at
-  FDR 0.05 are the wrapper’s 243.
+  this cohort as well with eSVD2 1.2.0, at the same settings: its Welch
+  statistics correlated with that version’s wrapper at 0.9999, and 243
+  of its 245 genes at FDR 0.05 were the wrapper’s 243.
 - **The empirical null.**
   [`eSVD2::compute_pvalue()`](https://linnykos.github.io/eSVD2/reference/compute_pvalue.md)
   calibrates the Gaussianized statistics with `locfdr`;
@@ -935,7 +955,7 @@ adjusts with Benjamini-Hochberg.
 
 The following is the R session in which this page was built. The website
 is built by GitHub Actions, so this is the session of that build
-machine, not of the run on 2026-09-30 (eSVD2 1.2.0) whose output and
+machine, not of the run on 2026-12-29 (eSVD2 1.3.0) whose output and
 figures are pasted in above. The chunks that do run here only attach the
 packages, so the versions below show what the page was built with, not
 what produced the results.
@@ -945,13 +965,13 @@ what produced the results.
 sessionInfo()
 ```
 
-    ## R version 4.6.1 (2026-06-24)
+    ## R version 4.6.2 (2026-10-29)
     ## Platform: x86_64-pc-linux-gnu
-    ## Running under: Ubuntu 24.04.5 LTS
+    ## Running under: Ubuntu 26.04.1 LTS
     ## 
     ## Matrix products: default
     ## BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
-    ## LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.26.so;  LAPACK version 3.12.0
+    ## LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so;  LAPACK version 3.12.0
     ## 
     ## locale:
     ##  [1] LC_CTYPE=C.UTF-8       LC_NUMERIC=C           LC_TIME=C.UTF-8       
@@ -966,47 +986,36 @@ sessionInfo()
     ## [1] stats     graphics  grDevices utils     datasets  methods   base     
     ## 
     ## other attached packages:
-    ## [1] EnhancedVolcano_1.30.0 ggrepel_0.9.8          ggplot2_4.0.3         
-    ## [4] eSVD2_1.2.0            Seurat_5.6.0           SeuratObject_5.4.0    
-    ## [7] sp_2.2-3              
+    ## [1] EnhancedVolcano_1.30.0 ggrepel_0.9.8          ggplot2_4.0.5         
+    ## [4] eSVD2_1.3.0            Seurat_6.0.1           SeuratObject_5.4.0    
+    ## [7] sp_2.2-4              
     ## 
     ## loaded via a namespace (and not attached):
-    ##   [1] deldir_2.0-4           pbapply_1.7-5          gridExtra_2.3.1       
-    ##   [4] rlang_1.3.0            magrittr_2.0.5         RcppAnnoy_0.0.23      
-    ##   [7] otel_0.2.0             spatstat.geom_3.8-3    matrixStats_1.5.0     
-    ##  [10] ggridges_0.5.7         compiler_4.6.1         png_0.1-9             
-    ##  [13] systemfonts_1.3.2      vctrs_0.7.3            reshape2_1.4.5        
-    ##  [16] stringr_1.6.0          pkgconfig_2.0.3        fastmap_1.2.0         
-    ##  [19] promises_1.5.0         rmarkdown_2.32         ragg_1.5.2            
-    ##  [22] purrr_1.2.2            xfun_0.61              cachem_1.1.0          
-    ##  [25] jsonlite_2.0.0         goftest_1.2-3          later_1.4.8           
-    ##  [28] spatstat.utils_3.2-5   irlba_2.4.1            parallel_4.6.1        
-    ##  [31] cluster_2.1.8.2        R6_2.6.1               ica_1.0-3             
-    ##  [34] spatstat.data_3.1-9    bslib_0.12.0           stringi_1.8.9         
-    ##  [37] RColorBrewer_1.1-3     reticulate_1.47.0      spatstat.univar_3.2-0 
-    ##  [40] parallelly_1.48.0      lmtest_0.9-40          jquerylib_0.1.4       
-    ##  [43] scattermore_1.2        Rcpp_1.1.2             knitr_1.52            
-    ##  [46] tensor_1.5.1           future.apply_1.20.2    zoo_1.9-1             
-    ##  [49] sctransform_0.4.3      httpuv_1.6.17          Matrix_1.7-5          
-    ##  [52] splines_4.6.1          igraph_2.3.4           tidyselect_1.2.1      
-    ##  [55] abind_1.4-8            yaml_2.3.12            spatstat.random_3.5-2 
-    ##  [58] spatstat.explore_3.8-3 codetools_0.2-20       miniUI_0.1.2          
-    ##  [61] listenv_1.1.0          lattice_0.22-9         tibble_3.3.1          
-    ##  [64] plyr_1.8.9             withr_3.0.3            shiny_1.14.0          
-    ##  [67] S7_0.2.2               ROCR_1.0-12            evaluate_1.0.5        
-    ##  [70] Rtsne_0.17             future_1.76.0          fastDummies_1.7.6     
-    ##  [73] desc_1.4.3             survival_3.8-6         polyclip_1.10-7       
-    ##  [76] fitdistrplus_1.2-6     pillar_1.11.1          KernSmooth_2.23-26    
-    ##  [79] plotly_4.12.1          generics_0.1.4         RcppHNSW_0.7.0        
-    ##  [82] scales_1.4.0           globals_0.19.1         xtable_1.8-8          
-    ##  [85] glue_1.8.1             tools_4.6.1            data.table_1.18.6.1   
-    ##  [88] RSpectra_0.16-2        RANN_2.6.3             fs_2.1.0              
-    ##  [91] dotCall64_1.2          cowplot_1.2.0          grid_4.6.1            
-    ##  [94] tidyr_1.3.2            nlme_3.1-169           patchwork_1.3.2       
-    ##  [97] cli_3.6.6              spatstat.sparse_3.2-0  textshaping_1.0.5     
-    ## [100] spam_2.11-4            viridisLite_0.4.3      dplyr_1.2.1           
-    ## [103] uwot_0.2.5             gtable_0.3.6           sass_0.4.10           
-    ## [106] digest_0.6.39          progressr_1.0.0        htmlwidgets_1.6.4     
-    ## [109] farver_2.1.2           htmltools_0.5.9        pkgdown_2.2.1         
-    ## [112] lifecycle_1.0.5        httr_1.4.9             mime_0.13             
-    ## [115] MASS_7.3-65
+    ##  [1] tidyselect_1.2.1    dplyr_1.2.1         farver_2.1.2       
+    ##  [4] S7_1.0.1            fastmap_1.2.0       RANN_2.6.3         
+    ##  [7] digest_0.6.39       dotCall64_1.2       lifecycle_1.0.5    
+    ## [10] cluster_2.1.8.3     magrittr_2.0.5      compiler_4.6.2     
+    ## [13] rlang_1.3.0         sass_0.5.0          tools_4.6.2        
+    ## [16] igraph_2.3.4        yaml_2.3.12         knitr_1.53         
+    ## [19] plyr_1.8.9          RColorBrewer_1.1-3  KernSmooth_2.23-27 
+    ## [22] Rtsne_0.17          withr_3.0.3         desc_1.4.3         
+    ## [25] grid_4.6.2          RcppHNSW_0.7.0      fastDummies_1.7.6  
+    ## [28] future_1.83.0       progressr_1.2.0     globals_0.21.0     
+    ## [31] scales_1.4.0        MASS_7.3-66         ggridges_0.5.7     
+    ## [34] cli_3.6.6           rmarkdown_2.33      ragg_1.6.0         
+    ## [37] generics_0.1.4      otel_0.3.0          ica_1.0-3          
+    ## [40] future.apply_1.21.0 RSpectra_0.16-2     sctransform_0.4.3  
+    ## [43] httr_1.4.9          reshape2_1.4.5      pbapply_1.7-5      
+    ## [46] cachem_1.1.0        stringr_1.6.0       parallel_4.6.2     
+    ## [49] matrixStats_1.6.0   vctrs_0.7.4         Matrix_1.7-6       
+    ## [52] jsonlite_2.1.0      patchwork_1.3.2     irlba_2.4.1        
+    ## [55] scattermore_1.2     listenv_1.2.0       systemfonts_1.3.6  
+    ## [58] jquerylib_0.1.4     pls_2.9-0           glue_1.8.1         
+    ## [61] parallelly_1.50.0   spam_2.11-4         pkgdown_2.2.1      
+    ## [64] codetools_0.2-20    uwot_0.2.5          cowplot_1.2.0      
+    ## [67] RcppAnnoy_0.0.23    stringi_1.8.9       gtable_0.3.6       
+    ## [70] tibble_3.3.1        pillar_1.11.1       htmltools_0.5.9    
+    ## [73] R6_2.6.1            textshaping_1.1.0   evaluate_1.0.5     
+    ## [76] lattice_0.23-1      png_0.1-9           bslib_0.12.0       
+    ## [79] Rcpp_1.1.2          gridExtra_2.3.1     xfun_0.64          
+    ## [82] fs_2.1.0            pkgconfig_2.0.3

@@ -119,15 +119,17 @@ eSVD_helper(
 
 Either `NA` (the cohort was rejected; see the warning), or the `eSVD`
 object returned by `eSVD` with the removed genes reinserted as described
-above and an added element `gene_status`.
+above and an added element `gene_status`. As in `eSVD`, if
+`compute_log_fold_change` stops, the function warns with its message and
+`log2fc_vec` and `log2fc_se_vec` are `NA` for every gene; the p-values
+are returned all the same, and `param$log2fc_error` holds the message.
 
 ## Details
 
 **`gene_status`** is a named factor over the original genes, in their
 original order, with levels `"analyzed"` (1) and `"all_zero"` (2). An
 `all_zero` gene comes back with `NA` in every per-gene estimate
-(`teststat_vec`, `case_mean`, `control_mean`, `case_var`, `control_var`,
-`log2fc_vec`, `log2fc_se_vec`, `pvalue_list$df_vec`,
+(`teststat_vec`, `case_mean`, `control_mean`, `pvalue_list$df_vec`,
 `pvalue_list$gaussian_teststat`, and the rows of `y_mat`, `z_mat`,
 `nuisance_vec` and the other per-gene vectors of `estimate_nuisance` in
 the final fit), a `pvalue_list$log10pvalue` of `0` (that is, a p-value
@@ -147,7 +149,7 @@ differ from a run that kept the all-zero genes; they equal a run of
 # \donttest{
 if(requireNamespace("SeuratObject", quietly = TRUE)){
   set.seed(10)
-  sim <- generate_null(cell_per_person = 15, num_genes = 40,
+  sim <- generate_null(cell_per_person = 15, num_genes = 60,
                        num_individuals = 8)
   meta_df <- data.frame(sim$covariates[, c("CC", "Sex", "Age")])
   meta_df$Sex <- factor(meta_df$Sex)
@@ -168,16 +170,19 @@ if(requireNamespace("SeuratObject", quietly = TRUE)){
                           seurat_obj = seurat_obj,
                           k = 2,
                           max_iter = 5)
-  table(esvd_obj$gene_status)
+  print(table(esvd_obj$gene_status))
   utils::head(report_results(esvd_obj))
 }
-#>       genes     logFC  logFC_se log10pvalue     pvalue pvalue_adj
-#> gene1 gene1 -1.468000 0.2676634   1.4108375 0.03882956  0.5406965
-#> gene2 gene2 -1.816972 0.4706980   1.0651751 0.08606467  0.5737645
-#> gene3 gene3  1.050755 0.9300542   0.4481459 0.35633137  0.9944779
-#> gene4 gene4  1.609953 0.4094298   1.3638726 0.04326408  0.5406965
-#> gene5 gene5 -1.686198 0.5471413   0.8323053 0.14712780  0.7356390
-#> gene6 gene6  1.764437 0.2837168   1.8455667 0.01427031  0.5406965
+#> 
+#> analyzed all_zero 
+#>       60        0 
+#>       genes      logFC  logFC_se log10pvalue     pvalue pvalue_adj
+#> gene1 gene1 -1.1494010 0.3634663   1.6626912 0.02174247  0.7013333
+#> gene2 gene2 -1.6539627 0.4209958   1.5662305 0.02714998  0.7013333
+#> gene3 gene3 -0.8939218 0.3603748   1.2228284 0.05986480  0.8646486
+#> gene4 gene4 -0.7770282 0.3756578   0.8384570 0.14505844  0.8646486
+#> gene5 gene5 -1.2354374 0.4089885   0.8825329 0.13105907  0.8646486
+#> gene6 gene6 -1.3108373 0.4077577   1.4551055 0.03506667  0.7013333
 #>       nuisance_status
 #> gene1       estimated
 #> gene2       estimated

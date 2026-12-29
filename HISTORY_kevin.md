@@ -1719,3 +1719,916 @@ That is `T-CPP-PTR-04` and it is the one I would write first.
   jsDelivr; not viewed in a browser.
 - `_pkgdown.yml` is `.Rbuildignore`d, so R CMD check is unaffected and
   was not rerun.
+
+### \[2026-11-07\] (Session 30 — Wald-usable logFC and SE: the `2026-11-07_std-exploration` study)
+
+- Built `additional_context/2026-11-07_std-exploration/` (README design
+  memo, `helpers_claude.R`, scripts 01 to 03, `summary_claude.Rmd`
+  knitted to html) to make eSVD-DE’s (logFC, SE, p) a Wald triple for
+  Writeup50’s Figure 4 (Was2CoDE); cached fits and CSV outputs are
+  `.gitignore`d, the html is tracked. Nothing committed.
+- Resolved: Kevin’s hypothesis that eSVD-DE’s lower sign agreement
+  (about 60% in the Prater pairs of `Writeup50_sign-agreement.png`)
+  comes from an uncorrected logFC offset is wrong on Tati’s tables:
+  recentering B’s logFC by `null_mean * SE`, the median or a trimmed
+  mean moves no same-sign fraction by more than 0.03, and eSVD-DE’s
+  logFC centre is within 0.02 of DESeq2’s in every cohort.
+- The gap is in which genes eSVD-DE calls: its Gabitto and Sun DEGs with
+  an estimated rate have median \|logFC\| 0.23 to 0.36 and keep their
+  sign in Prater under ANY method’s logFC only 55 to 65% of the time
+  (DESeq2/NEBULA DEGs: 70 to 82%); its capped-rate DEGs replicate at
+  93%.
+- On the real objects, `locfdr` fitted within nuisance strata gives null
+  SD 0.63 to 0.66 for capped genes against 0.40 to 0.53 for estimated
+  genes, and the capped null is centred at -0.33 in Gabitto and Green,
+  so one global `null_sd` under-corrects the capped genes.
+- Theory recorded in the summary (section 2): the posterior mean is
+  `w * A/library + (1 - w) * fit` with `w = library / (library + rate)`;
+  the between-donor spread of donor means is shrunk by about `w` but the
+  arm contrast is not (regression slope of the stored logFC on the truth
+  is 1.00 in every scenario), so option B’s between-donor SE is `w`
+  times too small, worst for capped genes.
+- Replicate-cohort oracle (7 scenarios x 30 refits, 300 genes, 4 s per
+  fit from `version_comparison/lib/devel`): stored SE is 3.4 to 5x the
+  replicate SD; between-donor SE (B) and donor jackknife 0.65 to 0.73x
+  with 33 to 158 false discoveries per 270 null genes; between/weight
+  and the SE of the unshrunk donor means (`A / library`, delta method)
+  are 0.98 to 1.12x with DESeq2’s rank correlation; option A rescales
+  the scale but not the rank order.
+- The empirical null fitted to the unshrunk Wald statistics has SD 1.03
+  to 1.11 and its mean carries the depth adjustment’s shift: with all 30
+  DE genes up in cases the null genes sit at logFC -0.17 (DESeq2 -0.06),
+  a plain Wald test calls 80 null genes, and shifting the logFC by
+  `null_mean * SE` restores 3 false discoveries and an RMSE below
+  DESeq2’s. This is the one setting where correcting the logFC as the
+  p-value is corrected matters; on the real cohorts the shift is about
+  0.02 log2.
+- Cohort pairs with known k = 2 and r = 0.8 (4 scenarios x 20 pairs):
+  the stored triple gives S^2 \< 0 (k, r undefined) everywhere, as on
+  the real data; the unshrunk SE recovers k within 0.03 and r within
+  0.02, matching DESeq2; option A and the null-rescaled unshrunk SE
+  overshoot r (0.96 to 0.97 against 0.83) when effects are weak, the
+  direction of the memo’s r \> 1 for Gabitto-Green, because `locfdr`
+  inflates the null SD among weak true effects.
+- Recommendation written into the summary: report the
+  unshrunk-donor-mean SE (or between/weight) as the Wald SE, shift the
+  logFC by the empirical null’s mean fitted to that Wald statistic, use
+  the unrescaled SE for Figure 4’s moments; implement by storing the two
+  between-donor variances in
+  [`compute_test_statistic()`](https://linnykos.github.io/eSVD2/reference/compute_test_statistic.md)
+  /
+  [`compute_test_per_gene()`](https://linnykos.github.io/eSVD2/reference/compute_test_per_gene.md),
+  or recompute the posterior stage on the server from Tati’s stored
+  fits.
+- Open: no refit of the real cohorts (the diet objects lack the
+  per-donor matrices); no covariates beyond depth in the simulations; k
+  = 3 on a rank-3 truth except one scenario; the empirical null on the
+  candidates’ Wald statistics was fitted with
+  [`multtest()`](https://linnykos.github.io/eSVD2/reference/multtest.md)’s
+  fallback chain at 300 genes.
+- Housekeeping: the system-library eSVD2 is 1.0.1.2, so the exploration
+  loads 1.2.0 from `additional_context/version_comparison/lib/devel`
+  (built 2026-09-30, `R/` unchanged since); rmarkdown needs RStudio’s
+  pandoc on `PATH` (`run_all_claude.sh` adds it).
+- (Same session, later) `summary_claude.Rmd` gained Section 2 “The
+  candidates, defined”: a notation table and one tagged display equation
+  per candidate ((P), (D), (LFC), (SE), (1) to (8), (O), (F4)), and the
+  YAML now sets `math_method: engine: mathjax` with the MathJax 3.2.2
+  CDN URL (Kevin’s request); re-knitted.
+
+### \[2026-11-11\] (Session 31 — autoresearch Phase 1: alignment memo for the logFC/SE reporting rule)
+
+- Kevin invoked `/autoresearch` to find the best way to report the logFC
+  and SE; this session wrote the round-1 memo
+  `additional_context/AUTORESEARCH_LFC-SE_MEMO_claude.md` (in
+  `additional_context/` at Kevin’s request; the skill’s home
+  `autoresearch_lfcse/notes/MEMO_claude.md` receives a copy at the
+  build). Nothing is built and nothing is agreed.
+- Proposed score: the Gaussian negative log-likelihood of the true
+  log2FC under N(logFC, SE^2), nats per gene, lower is better; chosen
+  because it charges for a wide SE, a narrow SE, bias and noise at once
+  and needs no replicate refits.
+- Demo `2026-11-07_std-exploration/04_score-demo_claude.R` (cached fits
+  only, 370 cohorts): the score reproduces the exploration’s ordering
+  (deseq2 -0.864, null_rescaled -0.855, raw_null -0.829, deshrunk
+  -0.613, raw -0.581, stored -0.013, between +0.067); paired SD between
+  calibrated candidates is 0.035 to 0.044 per cohort.
+- New finding: on this score `null_rescaled` beats `raw_null` by 0.025
+  (14 paired SE), mostly at 10 donors (-0.537 against -0.455), where the
+  stored within term stabilizes a between-donor variance estimated from
+  5 donors per arm; the NLL does not see `null_rescaled`’s r overshoot
+  in `weak_effects`.
+- New finding: a thresholding rule (report 0 with SE/10 when \|z\| \< 2)
+  wins by 2 to 2.6 nats where non-DE genes are exactly null and loses by
+  1.5 to 4.5 where effects are Gaussian, so the proposal pairs a
+  no-shrinkage rule with a gate (slope of logFC on truth over
+  weak-effect genes in \[0.95, 1.05\]; candidates give 1.01 to 1.02,
+  thresholding 0.85), a `dense` effects level, and no cap on the squared
+  z-score.
+- Proposed bank: 144 cells (donors 10/20/40, cells 50 equal or unequal,
+  rates 2-8 or 0.5-200, effects sparse/sparse_up/dense, covariates none
+  or sex+age, donor SD 0.1/0.3), one cohort pair per cell per split, 600
+  genes, k = r structure of script 03 so each example also gives Figure
+  4’s terms; baseline `raw_null`.
+- Open: the memo’s ten questions (section 6), chiefly whether Figure 4’s
+  moment error enters the score, whether the p-value is on trial,
+  whether the logFC must use the fit, and the donor-SD levels (a check
+  on the ASD fit is proposed).
+- Process note: plan mode was not entered, on the reading that the
+  alignment memo is itself the plan awaiting approval.
+
+### \[2026-11-11\] (Session 32 — autoresearch: memo agreed, bank and harness built)
+
+- Kevin answered the ten questions in
+  `additional_context/2026-11-11_autoresearch-response_round1.txt`: all
+  recommendations accepted, the gate loosened from \[0.95, 1.05\] to
+  \[0.9, 1.1\], Figure 4 terms kept out of the score, covariates kept as
+  a factor, and the bank to hold the fitted models so no scoring refits;
+  the bank build limited to 5 cores.
+- Resolved (question 6): donor SD levels are 0.2 and 0.5, the quartiles
+  of a per-gene estimate on the ASD fit. The memo’s 0.1 / 0.3 were
+  replaced. The check ran on the 2024 fit (1.0.x) because
+  `~/Downloads/esvd_asd_tmp/` was gone.
+- Decision (Claude’s, for Kevin to confirm): the three cells x genes
+  double matrices of the view are not stored (the bank would be near 20
+  GB with 25 GB free on the laptop); the scorer rebuilds them with the
+  fit’s own `compute_posterior` call, verified equal for all 576
+  cohorts.
+- Decision (Claude’s): the DESeq2 reference adjusts for sex and age in
+  the covariate cells (`~ Sex + Age + CC`); `sparse_up` takes absolute
+  values of the correlated effects, which raises the population r to
+  0.85.
+- Built `lfcse-bank-1` in 47 minutes on 5 cores, 288 of 288 examples;
+  baseline `raw_null` scores 0.010 (dev) and 0.018 (test), `status: ok`;
+  reference rows in `notes/BANK.md`.
+- Open: the wide rate range caps 13% of genes, against the memo’s “about
+  half”.
+- A fresh-context review found the token-scan tripwire bypassable
+  (`dynGet`, run-time-built function names, backticked `::`); the scorer
+  now uses an allowlist environment and seeds the child. The review
+  confirmed generator math, seeds, score and no truth leak.
+- The build’s final statements were corrupted because `prepare_claude.R`
+  was edited while running; the manifests had been written and a
+  `--resume` pass reproduced them byte for byte and ran the final
+  assertion.
+- Not committed: the system rule is to commit only on request, so the
+  skill’s “commit the loop folder” step is left to Kevin.
+- Plan mode was not entered: Kevin’s message said to proceed if the
+  responses looked good, and the agreed memo served as the plan.
+- (Same session, later) Resolved: Kevin accepts the bank’s 13% capped
+  share and sets 8 cores for scoring and for the run.
+- (Same session, later) Kevin chose “commit only”: the loop folder and
+  state files are committed on `2026-11-07_std`; the run is for a later
+  session.
+
+### \[2026-11-11\] (Session 33 — autoresearch run `nov11` on the logFC/SE reporting rule)
+
+- Ran Phase 3 and Phase 4: branch `autoresearch_lfcse/nov11` from
+  `89ff8f8`, baseline re-scored at 0.0097 (dev, equal to `BANK.md`), 38
+  experiments (17 keep, 21 discard), best `5df592c` at -0.0769 dev and
+  -0.0712 test against 0.0097 and 0.0178; gain 25 paired SE on both
+  splits, all 144 examples improved on each.
+- Decision (Claude’s, for Kevin to confirm): experiments 28 and 29
+  (`da743dc`, `b3fc556`, dev -0.099 and -0.100) passed the keep rule and
+  were withdrawn, because their moderation covariate (the
+  arithmetic-geometric gap of the donor ratios over all donors) contains
+  the squared estimated logFC, so the SE followed the estimate; the
+  branch was reset to `1de04e6`, the best files rebuilt from a fresh
+  scoring, and the commits kept on
+  `autoresearch_lfcse/nov11-gap-invalid`.
+- An error during that rollback: a failed `git reset` in a chained
+  command let stale tables be copied over `best_scores.csv` and
+  `best_block.txt`; both were rebuilt from a scoring of `1de04e6`
+  checked by its commit line before any further experiment was scored.
+- Decision (Claude’s): the run stopped at 38 of 40 experiments, on a
+  plateau (the last eight valid experiments moved dev by 0.003).
+- Queue item 8 (null SD by nuisance status) was not run because the null
+  SD had left the rule after experiment 7.
+- Resolved: `null_rescaled` was not rediscovered; the stored within term
+  was kept once (experiment 8) and removed again (experiment 15).
+- Open: the kept logFC’s estimand under unequal donor variance between
+  arms; the per-donor offset and three other keeps are at one paired SE;
+  capped genes remain weakly tested (test `score_status_capped` 0.010
+  against dev -0.146).
+- Committed on the run branch under the skill’s protocol: one commit per
+  experiment (trial file only) and `43df06f` (rule file, figures,
+  plotting script, report); `CLAUDE_kevin.md` and `HISTORY_kevin.md` are
+  left uncommitted.
+- Process notes: plan mode was not entered (the agreed memo and Kevin’s
+  instruction to start were the plan); `/r-style-guide` was invoked only
+  from experiment 28 on, after the trial file had already been edited;
+  the wiki was consulted once and offered no direction for this problem.
+
+### \[2026-11-11\] (Session 34 — knitted writeup of the autoresearch run `nov11`)
+
+- Kevin asked for an `.Rmd` explaining the run and the chosen rule. None
+  existed, and the `/autoresearch` specification defines the report only
+  as a `.md`, so the `.Rmd` takes the specification’s eleven sections as
+  content and `r-style-guide`’s analysis-writeup format as form; the
+  `.md` stays as the protocol’s product. Plan mode was entered and the
+  plan approved.
+- Decision (Claude’s): the scorer’s `output/` is untracked, so
+  `diagnostics/export_run_nov11_claude.R` copies the run’s tables into
+  tracked `notes/csv/RUN_nov11/`, and every number in the writeup’s
+  prose is an inline call on those tables.
+- Decision (Claude’s): fixed method names for the writeup, `donor_wls`
+  (kept rule, `5df592c`) and `gap_trend` (the withdrawn `da743dc` /
+  `b3fc556`).
+- The per-experiment gains in the writeup are differences of scores
+  logged to four digits, so three differ from the `.md` in the last
+  digit (experiments 16, 21, 37); the `.md`’s figures came from the
+  scorer’s blocks.
+- Correction to `RUN_nov11_claude.md`: the per-example test gain ranges
+  from 0.01 to 0.20 nats per gene, not to 0.3 as first written.
+- Open: the SE-versus-\|logFC\| numbers of the writeup’s Table 5 were
+  typed from the run’s throwaway check (12 dev cohorts, script not
+  kept); the proposed gate would make them reproducible.
+- Not committed: the new files and the `.md` fix are left for Kevin.
+- (Same session, later) Kevin asked where the eSVD fitted values enter
+  the kept rule; subsection 1.3.1 of `RUN_nov11_claude.Rmd` now states
+  it: the fitted library (every fitted covariate coefficient but the
+  case-control one, floored at 0.1, checked against `R/posterior.R`) is
+  the only fitted quantity `donor_wls` uses, in step 1 (denominator of
+  the donor summary) and step 4 (expected count behind the weights); the
+  case-control coefficient, low-rank term, nuisance rate and posterior
+  are unused.
+- (Same session, later) Kevin asked whether it is right that the kept
+  logFC no longer uses most of the fit, whether the p-value still does,
+  and what the arm coefficient is. Answered in subsection 1.3.2 of
+  `RUN_nov11_claude.Rmd`: his reading is right; the arm coefficient is
+  the rule’s own weighted-least-squares coefficient, not the fit’s
+  case-control coefficient; the package’s p-value is unchanged and
+  posterior-based (memo question 3 kept it off trial).
+- New finding (from reading `generator_claude.R` for that answer): the
+  bank draws the embedding i.i.d. per cell, independent of donor and
+  arm, so no rule could gain from the low-rank term on this bank; and
+  the run never scored `donor_wls` with a plain library size, so the
+  fitted library’s contribution is unmeasured. Open: both, as item 0z.
+
+### \[2026-11-11\] (Session 35 — second autoresearch loop: rules that use the embedding)
+
+- Kevin asked, before stepping away for the night, for a new bank
+  covering what the first run’s writeup glossed over (above all
+  cell-state structure that gives the low-rank term a benefit), a new
+  run restricted to rules that use the embedding, and an `.Rmd`; he said
+  to proceed. Plan mode and the memo’s rounds were skipped on that
+  instruction; the memo records the ten choices made for him.
+- Built `autoresearch_lfcse2/` and `lfcse-bank-2` (576 single cohorts,
+  36 minutes on 8 cores, rank 5): new factors `state` (donor-level cell
+  states, with or without an arm shift), `arm_sd`, `depth`, and
+  `expression` in place of `rates`; a balanced 1/6 fraction of 1728
+  cells per split, the splits disjoint.
+- A fresh-context review confirmed the design, seeds and truth (Monte
+  Carlo) and found two things fixed before the baseline: the trial seed
+  equalled the stream of the true effects, and the new gate `se_strong`
+  classed genes by the marginal truth (now by the direct effect).
+- New finding: under the marginal truth the embedding cannot change the
+  logFC. The fitted scores are orthogonal to the arm
+  (reparameterization), so every adjustment for them leaves the contrast
+  and shrinks the residual variance; the contrast’s part along the
+  loadings mixes a real arm shift with donor sampling. Run A (9
+  experiments) ended at `donor_wls` exactly.
+- Decision (Claude’s, for Kevin): added `ESVD2_TRUTH=direct` to the
+  scorer and ran a second search against the effect at fixed cell state.
+  Run B (10 experiments, 5 keeps) kept `state_adjusted`: arm
+  coefficients regressed on the loadings and their pairwise products
+  across genes, the fitted part removed, the residual variance free of
+  the embedding offset, the SE rescaled by the empirical null’s SD
+  between 1 and sqrt(df / (df - k)). Dev -0.094, test -0.102, against
+  0.358 / 0.362 (baseline) and 0.357 / 0.345 (`donor_wls`).
+- New finding: the pairwise products of the loadings remove the whole
+  penalty of unequal donor variance between the arms (the low-rank part
+  of the arithmetic-versus-geometric-mean gap is a quadratic form in the
+  loadings).
+- New finding: `state_adjusted` scores 0.39 against the marginal effect
+  on test (2.39 at `state = donor_arm` on a subset): right for one
+  target, confidently wrong for the other.
+- Both runs were stopped by decision well inside the budget (9 and 10 of
+  40 experiments); the test split was scored once per run.
+- Commits (local only, none pushed): `7aa8f9e` (session-34 writeup) and
+  `c4d01bf` (loop folder) on `autoresearch_lfcse/nov11`, the scorer
+  change `c4c73fb`, the experiment commits of both run branches, and the
+  reports on `autoresearch_lfcse2/nov11-direct`. Kevin had not asked for
+  commits by name; the run protocol needs a committed harness, and these
+  are for him to keep or reset.
+- Open: the target (item 0A), the memo’s decisions (0B), the rank,
+  aligned effects and a real-cohort check (0C).
+
+### \[2026-11-12\] (Session 36 — every rule of both loops on a third bank, assessed beyond the score)
+
+- Kevin’s note
+  `additional_context/2026-11-12_autoresearch_additional-exploration-beyond-score.txt`
+  asked for no new method: expand the bank (stronger confounders,
+  varying sparsity, few and many DEGs, technical replicates) and assess
+  each rule against DESeq2, against other library sizes, and against its
+  own significance calls. He was away; plan mode and `/code-review` were
+  not run.
+- Decision (Claude’s): the work lives in
+  `additional_context/2026-11-12_beyond-score/` (not a third loop
+  folder), reuses the second loop’s pipeline and view functions by
+  sourcing its generator, and has no dev/test split because nothing is
+  tuned. Banks 1 and 2 contribute their test splits only.
+- Decision (Claude’s): bank 3’s factors are donors, `confound` (mild /
+  donor / cell), `deg` (few / many / dense), state, cells, donor SD, arm
+  SD, depth; a 216-example sixth fraction, each example two replicate
+  cohorts. Dropped from bank 2: `expression` (every cohort now spans
+  intercepts -4 to 1.5) and the no-covariate level.
+- Decision (Claude’s): DESeq2 gets the donor means of cell-level
+  covariates in its design (`deseq2`), with `deseq2_nocell` as the
+  alternative; the same choice defines the library variant `total_cov`.
+  Both lose badly at cell-level confounding, one to variance and one to
+  bias, because the cell-level covariates were made strongly unbalanced
+  between arms (0.8 SD; 20% against 50%).
+- Finding by reading `R/posterior.R` while designing the library
+  variants: the floor at `library_min` makes the fitted library constant
+  for sparse genes. Added the variant `esvd_nofloor`; it became the
+  recommendation.
+- Recommendation written: `donor_wls@esvd_nofloor`; `embed_prior` equals
+  `donor_wls`; `gap_trend` stays withdrawn; `state_adjusted` remains a
+  choice of target (best under the marginal truth too at
+  `state = donor`, 0.17 against 0.46, wrong at `donor_arm`, 1.00 against
+  0.46).
+- Not done: rank and loading-aligned effects as bank factors (still open
+  item 0C); the loops’ intermediate commits; any comparator besides
+  pseudobulk DESeq2.
+- A cleanup `rm` of test CSVs was refused by the harness’s safety check;
+  three superseded CSVs remain under `csv/` and are `.gitignore`d.
+- Not committed: everything of this session is left for Kevin
+  (`.gitignore`, `CLAUDE.md`, `CLAUDE_kevin.md`, `HISTORY_kevin.md`, the
+  new folder, the `.Rmd` and `.html`).
+
+### 2026-11-15 (Session 37 — Gabitto split-half replication of every logFC/SE rule)
+
+- Split the 80 Gabitto donors into two halves stratified by CERAD arm x
+  sex x APOE4, twice (seeds 10 and 20), fitted each half with
+  [`eSVD_helper()`](https://linnykos.github.io/eSVD2/reference/eSVD_helper.md)
+  of 1.2.0 at Tati’s Writeup45 settings (four fits in parallel, 35 to 40
+  minutes each), applied the nine rules, their library variants and
+  pseudobulk DESeq2 to each fit, and compared the halves; the writeup is
+  `additional_context/2026-11-15_gabitto/2026-11-15_gabitto-split-half_claude.Rmd`.
+- Decision (Claude, for Kevin to confirm): the autoresearch score on
+  real data is the NLL of the difference between the halves under N(0,
+  se1^2 + se2^2), reported beside a score against the other half’s
+  DESeq2 estimate, the correlation, the sign agreement and Writeup49’s
+  replication slope; nominations are eSVD-DE’s FDR, DESeq2’s padj, and
+  each rule’s own Wald test (normal reference, BH 5%).
+- Finding: `state_adjusted` wins the replicate score with logFC that do
+  not correlate between halves, so the score cannot be used alone; among
+  rules that keep a signal the `donor_wls` family is first on both
+  scores in both splits, which agrees with the three simulated banks.
+- Finding: eSVD-DE’s calls keep their sign in the other half 81% and 66%
+  of the time, and the failures of the second split sit in capped genes
+  and in calls `donor_wls` does not support.
+- Plan mode was skipped because Kevin said to proceed while away; the
+  scripts are analysis code under `additional_context/` and were not put
+  through `/code-review`.
+- Open: the mechanism of `state_adjusted`’s loss (rank 30 against 40
+  donors) is inferred from the rule’s construction, not tested by a
+  lower-rank refit.
+- Added `GABITTO_COUNTS` and `GABITTO_SPLIT_OUT` to the external
+  locations.
+
+### 2026-11-16 (Session 38 — Green split-half, a fourth bank, the second beyond-score report)
+
+- Kevin’s note
+  `additional_context/2026-11-16_autoresearch-green-replicate.txt` asked
+  for the Gabitto study on Green, more bank examples of the kinds the
+  split-half reports listed, a new version of the beyond-score report,
+  and a final recommendation (either `raw` or `donor_wls`) weighted
+  towards Gabitto-like data; he was away, so plan mode and
+  `/code-review` were skipped again.
+- Green: copied the Gabitto scripts into
+  `additional_context/2026-11-16_green/` with the Writeup47 design; the
+  four fits were started together, pushed the laptop to 41 GB of swap,
+  and were finished two at a time.
+- Decision (Claude’s): added `raw@esvd_nofloor` and `raw@total` to step
+  3 of both studies and reran the Gabitto steps 3 and 4 (every earlier
+  number unchanged), so that `raw` and `donor_wls` are compared on one
+  library.
+- Finding: on Green `donor_wls` trails `raw` and DESeq2;
+  `05_diagnose-donor-wls_claude.R` reruns the rule from donor pseudobulk
+  (exact reconstruction) and shows the mean of logarithms and the
+  donor-level covariates lose the agreement, and winsorized log donor
+  means restore it. The outliers are the donors of low depth per
+  nucleus.
+- Decision (Claude’s): the new bank is `lfcse-bank-4` under
+  `additional_context/2026-11-16_beyond-score/`, every cohort fitted at
+  rank 5 and rank 30; factors donors (40, 80, 200 at one total cell
+  count), balance, deg (dense, half_null), state, donor SD; a second
+  block with outlying donors and a high capped share. The Gamma rate
+  range was set by a pilot.
+- The outlier block was built twice: the first mechanism (a donor effect
+  five times as large) moved no rule, so it was recalibrated to the rate
+  and size measured on Green and rebuilt under new ids (101 to 116); the
+  first version’s files remain in the bank folder because the harness
+  refused the `rm`.
+- Finding: `state_adjusted` at rank 30 keeps a fifth of every effect at
+  any donor count, which rules out the Gabitto report’s “rank near the
+  donor count” as the explanation; at rank 5 it is the best rule of bank
+  4.
+- Finding: the high capped share does not reproduce the cost of the
+  floor seen on Green. Open: what does.
+- Recommendation written: `donor_wls@esvd_nofloor`, with the
+  outlying-donor share as a check and `raw@esvd_nofloor` as the
+  replacement; the report’s Table 33 is the weighted scorecard.
+- Not done: no new rule (winsorized `donor_wls` is named as the next
+  thing to try); no real-cohort fit at a low rank; nothing committed.
+- Added `GREEN_COUNTS` and `GREEN_SPLIT_OUT` to the external locations
+  and the two new folders to the master `CLAUDE.md`.
+
+### 2026-12-04 (Session 39 — start of the `donor_wls@esvd_nofloor` port: merge, deletion, test plan)
+
+- Kevin asked to port `donor_wls@esvd_nofloor` into `R/` in three steps:
+  merge to `kevin` (now the development branch), delete the logFC/SE
+  functions and tests, and open the `/unit-testing` workflow with a plan
+  and questions.
+- `kevin` fast-forwarded from `efe473d` to `8838937`; not pushed.
+- Decision (Kevin): until the port lands
+  [`report_results()`](https://linnykos.github.io/eSVD2/reference/report_results.md)
+  keeps `logFC` and `logFC_se`, both `NA`.
+- Decision (Kevin): `case_var` / `control_var` go if the p-value does
+  not need them; it does not (only `.compute_log2_fold_change()` read
+  them), so they were removed.
+- Decision (Claude’s): the article’s standard-error section,
+  `logfc_se.png` and `logfc_forest.png` were removed and the printed
+  table’s two columns set to `NA`; the volcano chunks were left for the
+  port.
+- Decision (Claude’s): existing test files were edited where they named
+  the deleted fields (five files), which the unit-testing skill
+  otherwise forbids; Kevin’s request for the deletion was taken as the
+  instruction.
+- Finding: the rule file sourced unedited fails on ten adversarial
+  inputs (plan §0, P1 to P10) and holds its invariances; none of it
+  touches the autoresearch result.
+- Open: the estimand (difference of mean log donor expression against
+  the ratio of arithmetic means the deleted roxygen promised), plan item
+  R4.
+- Stopped at the Phase 2 gate; nothing committed.
+- The first `R CMD build` failed for want of pandoc, not because of the
+  change; with `RSTUDIO_PANDOC` set the check gives 3 NOTEs.
+
+### 2026-12-05 (Session 40 — first review pass of the `donor_wls` test plan)
+
+- Folded Kevin’s round-1 answers
+  (`additional_context/2026-12-05_test-plan-donor-wls_decisions_round1.txt`)
+  into `additional_context/test-plan_2026-12-04_donor-wls.md`, each
+  quoted verbatim beside a resolution and its costs; added a section
+  stating the whole estimator in formulas as decided, and a second probe
+  script (`test-plan_2026-12-04_donor-wls_probe2_claude.R`).
+- Decision (Kevin): no Wald p-value is stored or reported anywhere in
+  the package; the docs must say the p-value is posterior-based and the
+  logFC and SE are Wald-like.
+- Decision (Kevin): the library follows the recorded posterior settings
+  (L1(b)), against Claude’s recommendation of “every column but the
+  arm”; he is not concerned that the evidence covers only the default.
+- Decision (Kevin): the outlying-donor fall-back is not ported, not even
+  as a diagnostic; objects saved by 1.2.0 are not acknowledged; only two
+  vectors are stored; `limma` goes in `Suggests`; version 1.3.0;
+  non-negative counts are asserted once, in the most upstream function.
+- Decision (Kevin): `NA` genes take part in no modelling and are filled
+  in afterwards; near-dependent design columns should be dropped with a
+  warning rather than stop the function.
+- Resolved: the plan’s worry that a depth difference between arms is
+  removed twice (W4) was wrong; the median step removes the part of a
+  donor shift orthogonal to the design and the centring the arm part.
+- Finding: the plan had promised “the gene count
+  [`multtest()`](https://linnykos.github.io/eSVD2/reference/multtest.md)’s
+  fallback uses”; there is none, so C3’s count is a choice (Q3).
+- Finding: L7 had been mis-tagged `[DECISION]`; it is a guard test
+  against pattern-matching the case-control column name.
+- Open: ten questions, Q1 to Q10, among them two conflicts between
+  answers (A5 against A9 on the vectors’ names; A5 against P3 and P11 on
+  recording the shift, null estimator and design columns) and two
+  decisions unanswered because they sat inside test bullets (X8, R1).
+- Plan mode was not entered: the turn edited the plan document and wrote
+  a probe script, with no change to `R/` or `tests/`; nothing committed.
+- Follow-up the same day. Decision (Kevin): concerns about objects saved
+  by 1.2.0 can be ignored, so Q1 resolves to keeping `log2fc_vec` /
+  `log2fc_se_vec` (the rename of A9 had no other purpose); accepted
+  cost: a 1.2.0 object shows its old pair in the new
+  [`report_results()`](https://linnykos.github.io/eSVD2/reference/report_results.md).
+- Kevin asked for concrete recommendations and will answer in the plan
+  file: Q2 (four `param` entries, nothing else), Q3 (one constant of 50
+  analysed genes; it is C3’s count, not a second threshold), Q4 (`NA` in
+  both vectors, by the precedent of `.reinsert_genes()`, which fills
+  estimates with `NA` and p-value quantities with neutral numbers).
+- Open, new: Q11, an error of the port inside
+  [`eSVD()`](https://linnykos.github.io/eSVD2/reference/eSVD.md)
+  discards a finished fit; recommended checking the input-only
+  conditions (P6, P7) at the top of
+  [`eSVD()`](https://linnykos.github.io/eSVD2/reference/eSVD.md).
+
+### \[2026-12-05\] (Session 41 — GitHub math rendering of the donor-wls test plan)
+
+- GitHub refused the plan’s math with “The following macros are not
+  allowed: operatorname”; all 11 `\operatorname{}` became `\mathrm{}`,
+  with `\,` after the two subscripted medians to keep the operator
+  spacing.
+- Every other macro in the file is ordinary LaTeX that GitHub is
+  expected to accept; the rendering was not viewed on GitHub
+  (uncommitted, not pushed).
+- The rule went into the skills repository under `writing-style` (not
+  `r-style-guide`, which fires only on `.R` and `.Rmd`, where full
+  MathJax accepts `\operatorname`), with a pointer from `unit-testing`’s
+  plan template; the installed copies under `~/.claude/skills/` are the
+  old ones until re-copied.
+
+### \[2026-12-05\] (Session 42 — second GitHub math error in the donor-wls test plan)
+
+- Kevin reported “’\_’ allowed only in math mode” in the L7 table; the
+  cause is the two `\texttt{CC\_batch}` subscripts on line 752, the only
+  `\_` in the file.
+- Resolved (same session, on Kevin’s instruction): the line now indexes
+  the column by a letter (b) and names `CC_batch` in backticks outside
+  the math.
+- The rule went into `writing-style` in the skills repository (*In
+  Markdown read on GitHub*); the rendering was not viewed on GitHub, and
+  the installed copy under `~/.claude/skills/` is the old one until
+  re-copied.
+
+### \[2026-12-05\] (Session 43 — second review pass of the `donor_wls` test plan)
+
+- Folded Kevin’s round-2 answers
+  (`additional_context/2026-12-05_test-plan-donor-wls_decisions_round2.txt`)
+  into `additional_context/test-plan_2026-12-04_donor-wls.md`, each
+  quoted verbatim under its question and resolved with its costs at the
+  bullet it unblocks; no question is open.
+- Decision (Kevin): Q2 to Q8 and Q11 take the recommendation (four
+  `param` entries; 10 and 50 analysed genes; `NA_real_`; tolerance 1e-2;
+  W4 unchanged; `.trigamma_inverse()` asserts its domain; stop before
+  the test step naming
+  [`compute_test_statistic()`](https://linnykos.github.io/eSVD2/reference/compute_test_statistic.md);
+  P6 and P7 checked at the top of
+  [`eSVD()`](https://linnykos.github.io/eSVD2/reference/eSVD.md)).
+- Decision (Kevin), against Claude’s recommendation: Q9, R1 is skipped
+  under `R CMD check` and no copy of the rule file ships, because the
+  `autoresearch_lfcse` implementation is not guaranteed correct;
+  consequence written into the plan: R1, R2 and W1 run from a clone
+  only, and a disagreement with the rule file is a finding about the
+  rule file.
+- Decision (Kevin), against Claude’s recommendation and replacing his
+  pass-1 answer to P4: Q10, a tested donor whose cells disagree with its
+  recorded arm is an error naming the donor (“safer”, and cheap);
+  treated as a deliberate choice between the two quoted answers, not as
+  a new conflict.
+- Finding (read from source):
+  [`eSVD()`](https://linnykos.github.io/eSVD2/reference/eSVD.md) and
+  [`compute_test_statistic.eSVD()`](https://linnykos.github.io/eSVD2/reference/compute_test_statistic.eSVD.md)
+  already refuse a donor in both arms, so Q10’s error fires only on a
+  record changed after the test step;
+  [`compute_test_per_gene()`](https://linnykos.github.io/eSVD2/reference/compute_test_per_gene.md)
+  already records the posterior booleans, which closes the “not yet
+  traced” note of A3.
+- Claude’s readings, flagged for Kevin: Q3’s table taken whole (last row
+  included); G4’s warning raised by the port only, not by the up-front
+  check; new test X12 mocks
+  [`initialize_esvd()`](https://linnykos.github.io/eSVD2/reference/initialize_esvd.md)
+  to prove the check precedes the fit.
+- Plan mode was not entered: the turn edited the plan document only;
+  nothing in `R/` or `tests/` changed and nothing was committed.
+- Follow-up the same day. Decision (Kevin): the three readings are
+  confirmed (Q3’s table whole; Q10’s error covers a donor in both
+  recorded vectors; G4’s warning from the port only).
+- Open: Kevin asked what R1 (Q9) is meant to test; explained in
+  conversation and under R1 in the plan, with the point that Q9’s two
+  options compare against the same rule file and differ only in whether
+  the comparison runs on CRAN; awaiting whether he keeps (b).
+- Resolved: Kevin keeps Q9(b) after the explanation (R1, R2 and W1 read
+  the rule file in place and skip under `R CMD check`), knowing that
+  both options compare against the same file and differ only in whether
+  the comparison runs on CRAN.
+
+### \[2026-12-05\] (Session 44 — Phase 3 of the `donor_wls` port: tests written, red set)
+
+- Wrote the tests of every ID of
+  `additional_context/test-plan_2026-12-04_donor-wls.md` (100 tests,
+  four `_claude` files and one helper) and the report
+  `additional_context/red-set_2026-12-05_donor-wls.md`; nothing in `R/`
+  or in an existing test changed, nothing committed.
+- Decision (Claude, for Kevin to change): the tests fix the unexported
+  helpers’ signatures and return elements, since the plan named the
+  helpers and not their arguments; tabulated in the report.
+- A trial port was written in a scratch copy only to run the 98 tests
+  that skip on the working tree; it is kept unreviewed under
+  `additional_context/2026-12-05_donor-wls-trial-port/` and is not the
+  implementation.
+- Finding F1:
+  [`stats::smooth.spline()`](https://rdrr.io/r/stats/smooth.spline.html)’s
+  GCV choice makes the SE reproducible to about 1e-5 relative only
+  (noise of 1e-15 in the variances moves the trend by 2e-5 to 6e-5;
+  tighter `control.spar` does not help), so the plan’s 1e-8 fails for I4
+  and one cell of R2; the plan’s 2e-11 was measured on a fixture that
+  did not sit on a flat criterion. Tests left at 1e-8 pending Kevin, per
+  his I4 answer.
+- Finding F2: existing T-COH-11b (4 donors, two donor covariates) is
+  refused by the up-front check Q11 asked for. Finding F3: the
+  “uncentred” warning fires 31 times in 19 existing tests on the 20-gene
+  fixture.
+- Finding F5: solving the normal equations on raw covariate columns, as
+  the rule file does, is singular when a covariate has a large offset
+  (G4e); the design must hold centred, scaled columns.
+- Plan error corrected in the test (F4): X6’s oracle “an object built on
+  the changed cohort from the start” is a refit and cannot equal a
+  post-hoc rerun.
+- Mutation sweep, 35 faults in the trial port, all caught; it exposed
+  that no test covered a method ignoring the recorded library settings
+  (test L1 on the object added) and that G4a at noise 1e-9 cannot tell
+  tolerance 1e-2 from 1e-7 (a test at 1e-3 and 0.1 added).
+- D1a fails today on the count only: `glmnet` already stops on a
+  negative count with a message containing “negative”.
+- Plan mode was not entered (Kevin: “proceed with your plan”);
+  `/code-review` and `R CMD check` were not run, since no package code
+  changed.
+
+### \[2026-12-05\] (Session 45 — Kevin’s answers to the red set of the `donor_wls` port)
+
+- Folded Kevin’s answers
+  (`additional_context/2026-12-05_test-plan-donor-wls_decisions_round3.txt`)
+  into `additional_context/red-set_2026-12-05_donor-wls.md`, each quoted
+  verbatim beside a resolution; F4, F5 and F6, which he had not
+  understood, are rewritten in full (what the test does step by step,
+  its reference, what he is confirming).
+- Decision (Kevin): F1(a), 1e-4 relative on the SE, the shift and the
+  centred fold change in I1, I2, I4, R1, R2, R9, P3, G4a and G4e, 1e-8
+  upstream of the trend; F2(a), T-COH-11b’s cohort changes; F3(a),
+  `.esvd_run()` and `.helper_run()` muffle the “uncentred” warning;
+  F7(a), W6 stays on exactly zero constants.
+- Decision (Kevin): F8, both unlisted cases (a tested donor with no
+  cell; fewer than four distinct gene levels) become explicit errors
+  with tests, and he asked for them at the top of
+  [`eSVD()`](https://linnykos.github.io/eSVD2/reference/eSVD.md).
+- Finding (read from source): neither F8 guard can sit at the top of
+  [`eSVD()`](https://linnykos.github.io/eSVD2/reference/eSVD.md): the
+  arms there are computed from the cells, so a donor without cells
+  arises only in
+  [`compute_log_fold_change()`](https://linnykos.github.io/eSVD2/reference/compute_log_fold_change.md)
+  on an edited object; and a gene’s level divides by the fitted library,
+  which does not exist before the fit.
+- Decision (Claude, for Kevin to change): T-COH-11b loses a covariate
+  and keeps its 4 donors, since its comment names 4 donors; proposed
+  test IDs G6f and M9 for F8; recommended (c) on F6, the average
+  criterion plus a 15% bound on every gene.
+- Open: F4 (confirm X6’s oracle), F6 (which reading of 5%), F8
+  (placement of the two guards).
+- No file under `tests/` or `R/` changed: the test edits the answers
+  call for are tabulated in the report and wait for the three open
+  answers; plan mode was not entered for a documentation-only turn;
+  nothing committed.
+
+### \[2026-12-05\] (Session 46 — red set of the `donor_wls` port closed)
+
+- Decision (Kevin): F4 yes (X6’s oracle is the worker on the object’s
+  own matrices with the new arms, not a refit); F5 understood, nothing
+  to change; F6 option (c), M3 keeps 5% on average and for 95% of genes
+  and adds 15% on every gene; F8, asked once more, the proposed
+  placement is accepted (donor guard in the method and the worker,
+  gene-level guard in `.moderate_variance()`, no proxy on the counts).
+- Made every owed test edit (F1, F2, F3, F6, G6f, M9) and reran: working
+  tree 382 tests with D1a the only failure and 102 skips; trial port in
+  a scratch copy 382 of 382, 0 skipped.
+- Finding:
+  [`stats::smooth.spline()`](https://rdrr.io/r/stats/smooth.spline.html)
+  stops on tied gene levels in three ways, not one: fewer than four
+  distinct levels, two levels closer than 1e-6 of the interquartile
+  range counted as one, and an interquartile range of zero (“‘tol’ must
+  be strictly positive”); a guard written with
+  [`unique()`](https://rdrr.io/r/base/unique.html) misses the last two,
+  so M9 tests all three (Claude’s extension of F8, for Kevin to strike).
+- Finding: a fault in how the worker assembles the SE from its helpers
+  (SE times 1.001) was caught only by R1 and R2, which skip under
+  `R CMD check`; test R10 added for the assembly (Claude’s addition,
+  decides nothing).
+- Rationale: under F1 the seven port-against-port tests also compare the
+  uncentred fold change at 1e-8, which keeps their teeth after the SE
+  went to 1e-4; R1 and R2 cannot, since the rule file returns only the
+  centred pair.
+- Decision (Claude, for Kevin to change): T-COH-11b keeps `Sex` and
+  drops `Age`; the “uncentred” muffler is a new helper in
+  `helper-fixtures.R` and not a call into the `_claude` helper file.
+- Open: existing T-ESVD-12 calls
+  [`eSVD()`](https://linnykos.github.io/eSVD2/reference/eSVD.md)
+  directly on 20 genes and will warn “uncentred” once the port is wired;
+  left for Phase 4.
+- G6f cannot tell the method’s donor guard from the worker’s (either one
+  stops with the donor’s name); only removing both fails it.
+- Plan mode was not entered (the edits were the report’s approved
+  table); `/code-review` and `R CMD check` were not run, since no
+  package code changed; nothing committed.
+
+### \[2026-12-05\] (Session 47 — Phase 4 of the `donor_wls` port: the function in `R/`)
+
+- Wrote `R/compute_log_fold_change_claude.R` and wired it into
+  [`eSVD()`](https://linnykos.github.io/eSVD2/reference/eSVD.md),
+  [`eSVD_helper()`](https://linnykos.github.io/eSVD2/reference/eSVD_helper.md),
+  [`recompute_pvalue()`](https://linnykos.github.io/eSVD2/reference/recompute_pvalue.md),
+  [`report_results()`](https://linnykos.github.io/eSVD2/reference/report_results.md)
+  and
+  [`initialize_esvd()`](https://linnykos.github.io/eSVD2/reference/initialize_esvd.md);
+  version 1.3.0, `limma` suggested, `NEWS.md` 1.3.0, a Step 7 in
+  `vignettes/eSVD2.Rmd`; report in
+  `additional_context/phase4_2026-12-05_donor-wls.md`.
+- Result: 384 tests, 0 failed, 0 skipped, 1 warning (T-ESVD-12);
+  `R CMD check --as-cran` gives `Status: 3 NOTEs`, the 1.2.0 baseline;
+  25 fixes removed one at a time in a scratch copy are each caught by a
+  named test. No approved test was edited.
+- Decision (Claude, for Kevin to change): the arithmetic of the trial
+  port was kept after reading it against the plan’s formulas; the only
+  change of substance is that the unweighted projection reuses one
+  inverse Gram matrix, and a wrong one is caught by I4 to I7 and W1.
+- Finding (code review, fixed): the up-front design of Q11 ran before
+  [`initialize_esvd()`](https://linnykos.github.io/eSVD2/reference/initialize_esvd.md)’s
+  covariate check, so an `NA` covariate stopped
+  [`eSVD()`](https://linnykos.github.io/eSVD2/reference/eSVD.md) inside
+  `if()`; [`eSVD()`](https://linnykos.github.io/eSVD2/reference/eSVD.md)
+  now makes that check first (test V1).
+- Finding (code review, fixed): M9’s guard took the interquartile range
+  of an empty vector when no gene has a positive variance and stopped
+  inside its own `if()` (test V2).
+- Open: V3 to V8 of the report (a fold-change error at the end of
+  [`eSVD()`](https://linnykos.github.io/eSVD2/reference/eSVD.md) loses
+  the fit; `case_control_variable = NULL` objects; the 0/0 slope;
+  examples; T-ESVD-12; the rename).
+- Open: D4 (ASD article and refit), the rendered `eSVD2.html`, the
+  pkgdown site and Phase 5 were not done.
+- Rationale: V1 and V2 went into a new `_claude` test file so that no
+  test of the red set was touched; the M6 warning was reworded without a
+  test because its pattern still matches.
+- Plan mode was entered and the plan approved before any edit; nothing
+  committed.
+
+### \[2026-12-05\] (Session 48 — round-4 decisions of the `donor_wls` port built; Phase 5 filed)
+
+- Kevin answered V3 to V8
+  (`additional_context/2026-12-05_test-plan-donor-wls_decisions_round4.txt`):
+  V3 (b), V4 (a), V5 (b), V6 (a), V7 wrap, V8 rename; each answer is
+  quoted beside its item in `phase4_2026-12-05_donor-wls.md`.
+- Built V3 to V8, tests first: the three new tests
+  (`test_log_fold_change_round4_claude.R`) failed before the fixes,
+  which also reproduced V4’s dimnames error and V5’s `if()` error that
+  Phase 4 had only read from source.
+- Decision (Claude’s, to confirm): V4 was built as option (a) alone;
+  `initialize_esvd(case_control_variable = NULL)` stays allowed although
+  Kevin’s answer adds “in general, eSVD must need a case-control column
+  to be named”.
+- Decision (Claude’s, to confirm): `test_initialization_claude.R` became
+  `test_initialization_negative_counts.R` because the plain name exists;
+  on V3’s failure path no `log2fc_*` entry is written to `param`.
+- Rationale: V3’s test plants the failure by mocking the step, so it
+  does not depend on which of the step’s stops a toy cohort reaches; the
+  unmocked run beside it shows only the pair was lost.
+- Plan mode was not entered this session (the master `CLAUDE.md` asks
+  for it): Kevin’s message said to continue if no question arose, and
+  the decisions file fixed each change by option.
+- `/code-review` (medium): six findings; two documentation fixes made
+  (the new example printed only its last value;
+  [`?eSVD_helper`](https://linnykos.github.io/eSVD2/reference/eSVD_helper.md)
+  did not state the NA-on-failure path), three filed as E3, E5, E9.
+- Phase 5: every regime axis of the pitfalls file run against the port;
+  filed as `test-plan_2026-12-05_donor-wls-phase5.md` (E1 to E13),
+  nothing fixed.
+- Finding (E1): a duplicated gene name gives the first gene the second’s
+  fold change in the stage-by-stage pipeline; (E2) a fractional
+  `block_size` changes the numbers; (E3) `options(warn = 2)` defeats
+  V3’s guard; (E4) `bool_covariates_as_library = FALSE` leaves a
+  cell-level covariate unadjusted.
+- Open: E1 to E10; whether
+  [`initialize_esvd()`](https://linnykos.github.io/eSVD2/reference/initialize_esvd.md)
+  should refuse a `NULL` case-control variable; D4, the rendered
+  vignette and the pkgdown site.
+- `R CMD check --as-cran` on `eSVD2_1.3.0.tar.gz`, built after the last
+  edit: `Status: 3 NOTEs` (new submission; top-level `figure`; HTML Tidy
+  too old), the baseline, with
+  `[ FAIL 0 | WARN 0 | SKIP 20 | PASS 2385 ]` inside the check.
+
+### \[2026-12-05\] (Session 49 — round-5 decisions of the `donor_wls` port built)
+
+- Kevin answered E1 to E10
+  (`additional_context/2026-12-05_test-plan-donor-wls_decisions_round5.txt`):
+  every recommendation accepted, and E10 “Non-integer inputs are not
+  allowed”; each answer is quoted beside its item in
+  `test-plan_2026-12-05_donor-wls-phase5.md`.
+- Resolved (his E2 question): `block_size` is an argument of
+  `.compute_log_fold_change()`, `.summarize_donors()` and
+  `.compute_unfloored_library()` only, all unexported, and only the last
+  reads it; the check is there.
+- Built E1 to E7, E9 and E10 tests first
+  (`test_log_fold_change_round5_claude.R`, 12 tests with E11 to E13); E1
+  to E7 and E10 were red against the unedited source, and each fix
+  removed alone in a scratch copy turns its test red (E5 and E6 by each
+  half).
+- Decision (Kevin, asked in session): E7 built literally stopped the
+  existing test I2, whose donor vector carries a lookup’s leftover
+  names; he chose “refuse only reordered cells”, so names that are not
+  the cells of `dat` are ignored and I2 is untouched.
+- Finding: the Phase 5 probe OBJ-5 behind E12 was vacuous, since
+  Seurat’s `[` does not reorder; the test builds a truly reordered
+  object and holds at 1e-12.
+- Decision (Claude’s, to confirm): E1’s “missing gene names” was read as
+  no column names, an `NA` name or an empty name; E4’s warning is not
+  repeated for a covariate the design already dropped with its own
+  warning; E10 counts an infinite entry as not a whole number.
+- Consequence of E5: V3’s “no `log2fc_*` entry in `param`” on the
+  failure path is now “none but `log2fc_error`”;
+  [`?eSVD`](https://linnykos.github.io/eSVD2/reference/eSVD.md) and NEWS
+  say so.
+- `/code-review`: five findings; the memory cost of E10’s check on a
+  dense matrix was fixed (column by column), four filed as R1 to R4 at
+  the end of the Phase 5 plan.
+- Open: R1 to R4; review and rename of the two `_claude` test files; D4,
+  the rendered vignette and the pkgdown site.
+- Suite under `NOT_CRAN=true`: 34 files, 399 tests, 2933 expectations, 0
+  failed, 0 skipped, 0 warnings.
+- `R CMD check --as-cran` on `eSVD2_1.3.0.tar.gz`, built after the last
+  edit: `Status: 3 NOTEs` (CRAN incoming feasibility; top-level files;
+  HTML version of manual), the baseline, with
+  `[ FAIL 0 | WARN 0 | SKIP 20 | PASS 2488 ]` inside the check.
+
+### \[2026-12-21\] (Session 50 — status check of the `donor_wls` port)
+
+- Kevin asked where the repository stands; nothing in `R/`, `tests/` or
+  `additional_context/` was changed.
+- Finding: session 49’s work is committed as `1df0dcd` (2026-12-06), the
+  working tree is clean, and `kevin` is one commit ahead of
+  `origin/kevin` (not pushed).
+- Open: R1 to R4, the review and rename of the two `_claude` test files,
+  D4, the rendered vignette and the pkgdown site (unchanged from session
+  49).
+
+### \[2026-12-29\] (Session 51 — R1 to R4 built, the ASD article rerun under 1.3.0)
+
+- Kevin answered R1 (b), R2 (b), R3 (a), R4 (b)
+  (`additional_context/2026-12-29_test-plan-donor-wls_decisions_round6.txt`);
+  built tests first (`test_log_fold_change_round6_claude.R`), and each
+  fix removed alone in a scratch copy turns its test red.
+- Rationale (R1): the warning has the class `esvd_unadjusted_covariates`
+  so that [`eSVD()`](https://linnykos.github.io/eSVD2/reference/eSVD.md)
+  can muffle the later copy without matching its text;
+  [`warningCondition()`](https://rdrr.io/r/base/conditions.html) was not
+  used, since it needs R 3.6 and DESCRIPTION allows 3.5.
+- Plan mode was not entered (the master `CLAUDE.md` asks for it): the
+  plan file and the four answers fixed each change.
+- Resolved (D4): the ASD cohort was refitted (31 minutes) and the
+  article’s fold-change section restored for the new pair, with
+  `logfc_se.png` and `logfc_forest.png`; the pair recomputed from the
+  diet object equals the stored one exactly.
+- Finding: removing the fold-change section in session 39 had also
+  removed the definitions of `fit` and `gandal_genes`, so the article’s
+  later chunks could not run; every chunk but the fit was run in order
+  this time.
+- Finding: two statements of the 1.2.0 article were wrong against its
+  own output (all ten top genes capped: 8 are; the four-gene chunk did
+  not give the four genes printed), and capped genes are found at all
+  expression levels rather than among the well-expressed ones; all
+  corrected.
+- Finding: the 1.3.0 fit gives 244 genes at FDR 0.05 against 243 under
+  1.2.0; package versions also changed in between, and the cause was not
+  traced.
+- Open (S1):
+  [`initialize_esvd()`](https://linnykos.github.io/eSVD2/reference/initialize_esvd.md)
+  accepts reordered `covariates` or `metadata_case_control`. Open (S2,
+  from `/code-review`): a rerun of the test step leaves the old fold
+  change on the object. Both reproduced, neither built.
+- Suite: 35 files, 404 tests, 0 failed, 0 warnings;
+  `R CMD check --as-cran`: `Status: 4 NOTEs` (new submission; unable to
+  verify current time; top-level `figure`; HTML Tidy),
+  `[ FAIL 0 | WARN 0 | SKIP 20 | PASS 2532 ]` inside the check.
+
+### \[2026-12-29\] (Session 52 — S1 and S2 built, test files renamed, `figure/` deleted)
+
+- Kevin answered S1 and S2 (both as recommended) and approved the
+  renames and the deletion
+  (`additional_context/2026-12-29_test-plan-donor-wls_decisions_round7.txt`).
+- Built tests first (`test_log_fold_change_round7_claude.R`, 4 tests);
+  each check of S1 and each call of S2 removed alone in a scratch copy
+  turns a test red.
+- Rationale (S2):
+  [`recompute_pvalue()`](https://linnykos.github.io/eSVD2/reference/recompute_pvalue.md)
+  goes through the test step, so it copies the pair back from its input
+  after the removed genes are reinserted; the names of what is cleared
+  and restored are in one place, `.log2fc_elements()` and
+  `.log2fc_param_names()`.
+- Finding (`/code-review`):
+  [`recompute_pvalue()`](https://linnykos.github.io/eSVD2/reference/recompute_pvalue.md)
+  reads the arms from the object as it is now, so a pair put back after
+  a change of `case_control` would contradict the new p-values; it is
+  now left out with a warning.
+- Decision (Claude’s): the review’s other finding, that an object saved
+  by 1.2.0 keeps its delta-method pair through
+  [`recompute_pvalue()`](https://linnykos.github.io/eSVD2/reference/recompute_pvalue.md),
+  was left, since Q1 of the first plan accepted it and NEWS says so.
+- Finding: the help page of
+  [`recompute_pvalue()`](https://linnykos.github.io/eSVD2/reference/recompute_pvalue.md)
+  said that it recomputes the fold change, which has not been true since
+  the port; corrected.
+- Open: review and rename of the round-7 test file; merge of `kevin`
+  into `master`; `CRAN_READINESS.md` still describes 1.2.0.
+- Suite: 36 files, 408 tests, 3037 expectations, 0 failed, 0 skipped, 0
+  warnings; `R CMD check --as-cran`: `Status: 3 NOTEs` (new submission;
+  unable to verify current time; HTML Tidy),
+  `[ FAIL 0 | WARN 0 | SKIP 20 | PASS 2592 ]` inside the check.
+- Follow-up, same day: Kevin reviewed the round-7 tests, including the
+  one for Claude’s choice that
+  [`recompute_pvalue()`](https://linnykos.github.io/eSVD2/reference/recompute_pvalue.md)
+  removes the pair with a warning (not an error) when the arms changed;
+  the file is now `test_log_fold_change_round7.R`. This closes the first
+  open item above.

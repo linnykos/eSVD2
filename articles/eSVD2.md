@@ -6,7 +6,7 @@ The simulations here are meant to be portable, toy-examples of eSVD2,
 with the intent to demonstrate that an installation of eSVD2 was
 successful.
 
-This vignette was rendered with `eSVD2` version 1.2.0. A successful
+This vignette was rendered with `eSVD2` version 1.3.0. A successful
 installation of `eSVD2` is required for this. See the last section of
 this vignette for the session information used when it was rendered. The
 whole vignette should complete in less than 2 minutes.
@@ -14,8 +14,13 @@ whole vignette should complete in less than 2 minutes.
 ## Overview
 
 Broadly speaking, eSVD-DE (the name of the method, which is implemented
-in the `eSVD2` package) is a pipeline of 6 different function calls. The
-procedure starts with primarily 3 inputs,
+in the `eSVD2` package) is a pipeline of function calls, which this
+vignette goes through in 8 steps: Steps 1 to 6 fit the model and compute
+the p-values, Step 7 computes the log fold changes, and Step 8 collects
+everything into one table.
+([`eSVD2::eSVD_helper()`](https://linnykos.github.io/eSVD2/reference/eSVD_helper.md)
+runs all of them, apart from the last, in one call on a Seurat object.)
+The procedure starts with primarily 3 inputs,
 
 - `dat`, either `matrix` or `dgCMatrix`, with `n` rows (for `n` cells)
   and `p` columns (for `p` genes). We advise making sure each row/column
@@ -27,7 +32,13 @@ procedure starts with primarily 3 inputs,
   all the columns in `covariates` will (strictly speaking) be included
   in the eSVD matrix factorization model.
 - `metadata_individual`, a `factor` vector with length `n` which denotes
-  which cell originates from which individual.
+  which cell originates from which individual. It is matched to the rows
+  of `dat` by position.
+
+The entries of `dat` must be raw counts, that is, non-negative whole
+numbers, and every gene needs its own column name.
+[`eSVD2::initialize_esvd()`](https://linnykos.github.io/eSVD2/reference/initialize_esvd.md)
+stops otherwise.
 
 ``` r
 
@@ -277,14 +288,13 @@ set.seed(10)
 eSVD_obj <- eSVD2::compute_test_statistic(input_obj = eSVD_obj, verbose = 0)
 
 names(eSVD_obj)
-#>  [1] "dat"           "covariates"    "param"         "fit_Init"     
-#>  [5] "latest_Fit"    "case_control"  "individual"    "fit_First"    
-#>  [9] "fit_Second"    "teststat_vec"  "case_mean"     "control_mean" 
-#> [13] "case_var"      "control_var"   "log2fc_vec"    "log2fc_se_vec"
+#>  [1] "dat"          "covariates"   "param"        "fit_Init"     "latest_Fit"  
+#>  [6] "case_control" "individual"   "fit_First"    "fit_Second"   "teststat_vec"
+#> [11] "case_mean"    "control_mean"
 ```
 
-- **Step 6 (Computing the p-values):** Lastly, we can compute the
-  p-values via the
+- **Step 6 (Computing the p-values):** Now we can compute the p-values
+  via the
   [`eSVD2::compute_pvalue()`](https://linnykos.github.io/eSVD2/reference/compute_pvalue.md)
   function.
 
@@ -294,11 +304,9 @@ set.seed(10)
 eSVD_obj <- eSVD2::compute_pvalue(input_obj = eSVD_obj)
 
 names(eSVD_obj)
-#>  [1] "dat"           "covariates"    "param"         "fit_Init"     
-#>  [5] "latest_Fit"    "case_control"  "individual"    "fit_First"    
-#>  [9] "fit_Second"    "teststat_vec"  "case_mean"     "control_mean" 
-#> [13] "case_var"      "control_var"   "log2fc_vec"    "log2fc_se_vec"
-#> [17] "pvalue_list"
+#>  [1] "dat"          "covariates"   "param"        "fit_Init"     "latest_Fit"  
+#>  [6] "case_control" "individual"   "fit_First"    "fit_Second"   "teststat_vec"
+#> [11] "case_mean"    "control_mean" "pvalue_list"
 ```
 
 To visualize the p-values, we can plot the theoretical quantiles against
@@ -329,25 +337,50 @@ graphics::lines(
 
 ![](eSVD2_files/figure-html/unnamed-chunk-11-1.png)
 
-- **Step 7 (Reporting the results):** The function
+- **Step 7 (Computing the log fold changes):** The function
+  [`eSVD2::compute_log_fold_change()`](https://linnykos.github.io/eSVD2/reference/compute_log_fold_change.md)
+  adds a log2 fold change (case over control) and its standard error for
+  every gene, as `eSVD_obj$log2fc_vec` and `eSVD_obj$log2fc_se_vec`.
+  Both come from a weighted regression of each individual’s log mean
+  expression on the case indicator and the individual-level covariates.
+
+``` r
+
+eSVD_obj <- eSVD2::compute_log_fold_change(input_obj = eSVD_obj)
+```
+
+Two things to keep in mind when reading the pair:
+
+1.  The fold change and the p-value are two different estimators. The
+    p-value of Step 6 comes from the Gamma-Poisson posterior and a Welch
+    statistic on the individuals’ posterior means, while the fold change
+    and its standard error are Wald-like quantities from a regression.
+    The ratio `log2fc_vec / log2fc_se_vec` is therefore not the
+    statistic behind the p-value, and the package does not turn it into
+    one.
+2.  The fold change is a difference between the arms of the mean *log*
+    expression of an individual. This is not the log of the ratio of the
+    arms’ mean expression; the two agree only when the individuals of
+    the two arms vary equally on the log scale.
+
+- **Step 8 (Reporting the results):** The function
   [`eSVD2::report_results()`](https://linnykos.github.io/eSVD2/reference/report_results.md)
   collects the results into a data frame with one row per gene. The
-  column `logFC` is the log2 fold change between the case and the
-  control individuals, and `logFC_se` is its standard error, also on the
-  log2 scale. Both are computed during Step 5 and are stored in
-  `eSVD_obj$log2fc_vec` and `eSVD_obj$log2fc_se_vec`.
+  columns `logFC` and `logFC_se` are the log2 fold change and its
+  standard error of Step 7, and the three p-value columns are those of
+  Step 6.
 
 ``` r
 
 result_df <- eSVD2::report_results(eSVD_obj)
 utils::head(result_df[order(result_df$log10pvalue, decreasing = TRUE), ])
 #>           genes     logFC  logFC_se log10pvalue       pvalue   pvalue_adj
-#> gene_4   gene_4 -1.424179 0.2391974    8.775406 1.677234e-09 1.643850e-06
-#> gene_2   gene_2  1.402981 0.2388398    8.483108 3.287700e-09 1.643850e-06
-#> gene_7   gene_7 -1.496344 0.2701915    8.173464 6.707123e-09 2.235708e-06
-#> gene_8   gene_8  1.231841 0.2777484    6.206151 6.220846e-07 1.555211e-04
-#> gene_6   gene_6 -1.529188 0.3718676    5.785213 1.639786e-06 3.279573e-04
-#> gene_10 gene_10  1.444870 0.3517191    5.524298 2.990211e-06 4.983685e-04
+#> gene_4   gene_4 -1.439292 0.1080390    8.775406 1.677234e-09 1.643850e-06
+#> gene_2   gene_2  1.390139 0.1020811    8.483108 3.287700e-09 1.643850e-06
+#> gene_7   gene_7 -1.479329 0.1072562    8.173464 6.707123e-09 2.235708e-06
+#> gene_8   gene_8  1.216318 0.1260469    6.206151 6.220846e-07 1.555211e-04
+#> gene_6   gene_6 -1.546436 0.1151255    5.785213 1.639786e-06 3.279573e-04
+#> gene_10 gene_10  1.472473 0.1467038    5.524298 2.990211e-06 4.983685e-04
 #>         nuisance_status
 #> gene_4        estimated
 #> gene_2        estimated
@@ -356,15 +389,6 @@ utils::head(result_df[order(result_df$log10pvalue, decreasing = TRUE), ])
 #> gene_6        estimated
 #> gene_10       estimated
 ```
-
-The standard error is divided by the number of individuals in each arm
-and not by the number of cells, so it is on the same footing as the
-standard error from a pseudobulk analysis. Multiply `logFC` and
-`logFC_se` by `log(2)` to move both to the natural-log scale. Note that
-`logFC / logFC_se` is not the statistic behind the p-value, which is
-computed on the linear scale and calibrated with an empirical null. See
-[`?eSVD2::compute_log_fold_change`](https://linnykos.github.io/eSVD2/reference/compute_log_fold_change.md)
-for what the standard error does and does not account for.
 
 ## Diagnostics of the over-dispersion
 
@@ -477,13 +501,13 @@ The session information when this vignette was rendered.
 ``` r
 
 sessionInfo()
-#> R version 4.6.1 (2026-06-24)
+#> R version 4.6.2 (2026-10-29)
 #> Platform: x86_64-pc-linux-gnu
-#> Running under: Ubuntu 24.04.5 LTS
+#> Running under: Ubuntu 26.04.1 LTS
 #> 
 #> Matrix products: default
 #> BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
-#> LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.26.so;  LAPACK version 3.12.0
+#> LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so;  LAPACK version 3.12.0
 #> 
 #> locale:
 #>  [1] LC_CTYPE=C.UTF-8       LC_NUMERIC=C           LC_TIME=C.UTF-8       
@@ -498,49 +522,39 @@ sessionInfo()
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] eSVD2_1.2.0
+#> [1] eSVD2_1.3.0
 #> 
 #> loaded via a namespace (and not attached):
-#>   [1] deldir_2.0-4           pbapply_1.7-5          gridExtra_2.3.1       
-#>   [4] rlang_1.3.0            magrittr_2.0.5         RcppAnnoy_0.0.23      
-#>   [7] otel_0.2.0             spatstat.geom_3.8-3    matrixStats_1.5.0     
-#>  [10] ggridges_0.5.7         compiler_4.6.1         png_0.1-9             
-#>  [13] systemfonts_1.3.2      vctrs_0.7.3            reshape2_1.4.5        
-#>  [16] stringr_1.6.0          shape_1.4.6.1          pkgconfig_2.0.3       
-#>  [19] fastmap_1.2.0          labeling_0.4.3         promises_1.5.0        
-#>  [22] rmarkdown_2.32         ragg_1.5.2             purrr_1.2.2           
-#>  [25] glmnet_5.1             xfun_0.61              cachem_1.1.0          
-#>  [28] jsonlite_2.0.0         goftest_1.2-3          later_1.4.8           
-#>  [31] spatstat.utils_3.2-5   irlba_2.4.1            parallel_4.6.1        
-#>  [34] cluster_2.1.8.2        R6_2.6.1               ica_1.0-3             
-#>  [37] spatstat.data_3.1-9    bslib_0.12.0           stringi_1.8.9         
-#>  [40] RColorBrewer_1.1-3     reticulate_1.47.0      spatstat.univar_3.2-0 
-#>  [43] parallelly_1.48.0      lmtest_0.9-40          jquerylib_0.1.4       
-#>  [46] scattermore_1.2        iterators_1.0.14       Rcpp_1.1.2            
-#>  [49] knitr_1.52             tensor_1.5.1           future.apply_1.20.2   
-#>  [52] zoo_1.9-1              sctransform_0.4.3      httpuv_1.6.17         
-#>  [55] Matrix_1.7-5           splines_4.6.1          igraph_2.3.4          
-#>  [58] tidyselect_1.2.1       abind_1.4-8            yaml_2.3.12           
-#>  [61] spatstat.random_3.5-2  spatstat.explore_3.8-3 codetools_0.2-20      
-#>  [64] miniUI_0.1.2           listenv_1.1.0          lattice_0.22-9        
-#>  [67] tibble_3.3.1           plyr_1.8.9             withr_3.0.3           
-#>  [70] shiny_1.14.0           S7_0.2.2               ROCR_1.0-12           
-#>  [73] evaluate_1.0.5         Rtsne_0.17             future_1.76.0         
-#>  [76] fastDummies_1.7.6      desc_1.4.3             survival_3.8-6        
-#>  [79] polyclip_1.10-7        fitdistrplus_1.2-6     pillar_1.11.1         
-#>  [82] Seurat_5.6.0           KernSmooth_2.23-26     foreach_1.5.2         
-#>  [85] plotly_4.12.1          generics_0.1.4         RcppHNSW_0.7.0        
-#>  [88] sp_2.2-3               ggplot2_4.0.3          scales_1.4.0          
-#>  [91] globals_0.19.1         xtable_1.8-8           glue_1.8.1            
-#>  [94] tools_4.6.1            data.table_1.18.6.1    RSpectra_0.16-2       
-#>  [97] RANN_2.6.3             fs_2.1.0               dotCall64_1.2         
-#> [100] cowplot_1.2.0          grid_4.6.1             tidyr_1.3.2           
-#> [103] nlme_3.1-169           patchwork_1.3.2        cli_3.6.6             
-#> [106] spatstat.sparse_3.2-0  textshaping_1.0.5      spam_2.11-4           
-#> [109] viridisLite_0.4.3      dplyr_1.2.1            uwot_0.2.5            
-#> [112] gtable_0.3.6           sass_0.4.10            digest_0.6.39         
-#> [115] progressr_1.0.0        ggrepel_0.9.8          htmlwidgets_1.6.4     
-#> [118] SeuratObject_5.4.0     farver_2.1.2           htmltools_0.5.9       
-#> [121] pkgdown_2.2.1          lifecycle_1.0.5        httr_1.4.9            
-#> [124] locfdr_1.1-8           mime_0.13              MASS_7.3-65
+#>  [1] tidyselect_1.2.1    dplyr_1.2.1         farver_2.1.2       
+#>  [4] S7_1.0.1            fastmap_1.2.0       RANN_2.6.3         
+#>  [7] digest_0.6.39       dotCall64_1.2       lifecycle_1.0.5    
+#> [10] cluster_2.1.8.3     survival_3.8-12     SeuratObject_5.4.0 
+#> [13] magrittr_2.0.5      compiler_4.6.2      rlang_1.3.0        
+#> [16] sass_0.5.0          tools_4.6.2         igraph_2.3.4       
+#> [19] yaml_2.3.12         knitr_1.53          labeling_0.4.3     
+#> [22] sp_2.2-4            plyr_1.8.9          RColorBrewer_1.1-3 
+#> [25] KernSmooth_2.23-27  Rtsne_0.17          withr_3.0.3        
+#> [28] desc_1.4.3          grid_4.6.2          RcppHNSW_0.7.0     
+#> [31] fastDummies_1.7.6   future_1.83.0       progressr_1.2.0    
+#> [34] ggplot2_4.0.5       iterators_1.0.14    globals_0.21.0     
+#> [37] scales_1.4.0        MASS_7.3-66         ggridges_0.5.7     
+#> [40] cli_3.6.6           rmarkdown_2.33      ragg_1.6.0         
+#> [43] generics_0.1.4      Seurat_6.0.1        otel_0.3.0         
+#> [46] ica_1.0-3           future.apply_1.21.0 RSpectra_0.16-2    
+#> [49] sctransform_0.4.3   httr_1.4.9          reshape2_1.4.5     
+#> [52] pbapply_1.7-5       cachem_1.1.0        stringr_1.6.0      
+#> [55] splines_4.6.2       parallel_4.6.2      matrixStats_1.6.0  
+#> [58] vctrs_0.7.4         glmnet_5.2          Matrix_1.7-6       
+#> [61] jsonlite_2.1.0      patchwork_1.3.2     ggrepel_0.9.8      
+#> [64] irlba_2.4.1         scattermore_1.2     listenv_1.2.0      
+#> [67] systemfonts_1.3.6   foreach_1.5.2       jquerylib_0.1.4    
+#> [70] pls_2.9-0           glue_1.8.1          parallelly_1.50.0  
+#> [73] spam_2.11-4         pkgdown_2.2.1       codetools_0.2-20   
+#> [76] uwot_0.2.5          cowplot_1.2.0       shape_1.4.6.1      
+#> [79] RcppAnnoy_0.0.23    stringi_1.8.9       gtable_0.3.6       
+#> [82] locfdr_1.1-8        tibble_3.3.1        pillar_1.11.1      
+#> [85] htmltools_0.5.9     R6_2.6.1            textshaping_1.1.0  
+#> [88] evaluate_1.0.5      lattice_0.23-1      png_0.1-9          
+#> [91] bslib_0.12.0        Rcpp_1.1.2          gridExtra_2.3.1    
+#> [94] xfun_0.64           fs_2.1.0            pkgconfig_2.0.3
 ```

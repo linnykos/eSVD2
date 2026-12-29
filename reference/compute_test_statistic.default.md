@@ -65,14 +65,12 @@ compute_test_statistic(
 ## Value
 
 A list of named numeric vectors, each of length `ncol(input_obj)` and
-carrying `colnames(input_obj)`: `teststat_vec`, `case_mean`,
-`control_mean`, `case_var`, `control_var`, `log2fc_se_vec` and
-`log2fc_vec`. The two variances are those of the mixture over
-individuals that summarizes each arm, \\\mathrm{mean}\_i(\bar V_i) +
-\mathrm{var}\_i(m_i)\\, where \\m_i\\ and \\\bar V_i\\ are individual
-\\i\\'s average posterior mean and variance and the variance over
-individuals divides by their number, with no Bessel correction. The
-statistic is
-`(case_mean - control_mean) / sqrt(case_var / n1 + control_var / n0)`
-for `n1` case and `n0` control individuals. See
-`compute_log_fold_change` for the last two.
+carrying `colnames(input_obj)`: `teststat_vec`, `case_mean` and
+`control_mean`. The statistic is
+`(case_mean - control_mean) / sqrt(v1 / n1 + v0 / n0)` for `n1` case and
+`n0` control individuals, where `v1` and `v0` are the variances of the
+mixture over individuals that summarizes each arm,
+\\\mathrm{mean}\_i(\bar V_i) + \mathrm{var}\_i(m_i)\\, with \\m_i\\ and
+\\\bar V_i\\ individual \\i\\'s average posterior mean and variance; the
+variance over individuals divides by their number, with no Bessel
+correction. The two variances are not returned.
