@@ -59,7 +59,24 @@
   the number of such entries. Non-integer input (ambient-corrected or
   otherwise adjusted counts) ran silently in 1.2.0 and is an error now; the
   model is Poisson given the rate. `eSVD()` and `eSVD_helper()` reach the
-  same stop.
+  same stop. The check is exact: a count of `3 + 1e-12`, which
+  `expm1(log1p(x))` can give, is refused too. The message gives the largest
+  distance of an entry from a whole number, and `round()` repairs such a
+  matrix.
+* **`initialize_esvd()` stops when `covariates`, `metadata_individual` or
+  `metadata_case_control` is named by the cells of `dat` in another
+  order.** The three are read by position, so such input gave the cells
+  the wrong covariates, individuals or arms in every later step, p-values
+  included, without a word. Names that are not the cell names are ignored,
+  as before.
+* **`compute_test_statistic()` and `compute_test_per_gene()` remove the log
+  fold change from the object**, with its entries in `param`. It belongs
+  to the earlier test, and after a change of the arms `report_results()`
+  would put the old fold change beside the new p-value. The two columns are
+  `NA` until `compute_log_fold_change()` is run again. `eSVD()` and
+  `eSVD_helper()` run it themselves. `recompute_pvalue()` keeps the pair,
+  unless the arms were changed since the last test; it then removes the
+  pair with a warning.
 * **`initialize_esvd()` stops on a count matrix whose genes are not named
   uniquely**: no column names, a missing or empty name, or a name used by
   two columns (the message lists them). All three ran in 1.2.0. With a
@@ -86,14 +103,16 @@
   still stops. Under `options(warn = 2)` the warning is an error and
   `eSVD()` returns nothing; `intermediate_save` is now written once more
   after the p-values and before the fold change, so the file holds the fit
-  and its p-values.
+  and its p-values. If that last save itself fails, `eSVD()` warns and goes
+  on; a failure of an earlier save is still an error.
 * **`compute_log_fold_change()` warns when a covariate is adjusted for
   nowhere in the fold change.** With `bool_covariates_as_library = FALSE`
   the library is the sequencing depth alone, and the individual-level
   design takes only covariates that are constant within an individual, so
   a covariate that varies within individuals is in neither. The warning
   names such covariates. The default (`TRUE`) puts every covariate in the
-  library and does not warn.
+  library and does not warn. `eSVD()` gives this warning once, before the
+  fit.
 * `report_results()` stops with a message that names the vector when
   `log2fc_vec` or `log2fc_se_vec` has no names or names other genes
   (it stopped before, with a bare `stopifnot()` message).

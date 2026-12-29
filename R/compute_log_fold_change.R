@@ -275,6 +275,64 @@ compute_log_fold_change.eSVD <- function(input_obj,
   input_obj
 }
 
+# ---- clearing and restoring the pair -----------------------------------------
+
+# Everything `compute_log_fold_change()` and the guard in `eSVD()` store, in
+# one place so that clearing it and restoring it cannot drift.
+.log2fc_elements <- function(){
+  c("log2fc_vec", "log2fc_se_vec")
+}
+.log2fc_param_names <- function(){
+  c("log2fc_shift", "log2fc_null_method", "log2fc_design_kept",
+    "log2fc_design_dropped", "log2fc_error")
+}
+
+#' Remove the log fold change from an eSVD object
+#'
+#' Called by the two functions that store a test statistic. The arms may
+#' have changed since the pair was computed, and \code{report_results} would
+#' put the old fold change beside the new p-value.
+#'
+#' @param input_obj  \code{eSVD} object.
+#'
+#' @returns \code{input_obj} without the two vectors and their entries in
+#' \code{param}.
+#' @noRd
+.clear_log_fold_change <- function(input_obj){
+  input_obj[.log2fc_elements()] <- NULL
+  input_obj$param[.log2fc_param_names()] <- NULL
+
+  input_obj
+}
+
+#' Put the log fold change of one eSVD object back on another
+#'
+#' For \code{recompute_pvalue}, which redoes the test at the same arms: the
+#' pair does not depend on the cap on the nuisance rate, so it is still
+#' right.
+#'
+#' @param input_obj      \code{eSVD} object without the pair.
+#' @param reference_obj  \code{eSVD} object to copy it from; what it does
+#'                       not have is not added.
+#'
+#' @returns \code{input_obj} with the pair, its entries of \code{param} at
+#' the positions they have in \code{reference_obj}.
+#' @noRd
+.restore_log_fold_change <- function(input_obj, reference_obj){
+  element_vec <- intersect(.log2fc_elements(), names(reference_obj))
+  input_obj[element_vec] <- unclass(reference_obj)[element_vec]
+
+  param <- input_obj$param
+  name_vec <- intersect(.log2fc_param_names(), names(reference_obj$param))
+  param[name_vec] <- reference_obj$param[name_vec]
+  input_obj$param <- param[c(intersect(names(reference_obj$param),
+                                       names(param)),
+                             setdiff(names(param),
+                                     names(reference_obj$param)))]
+
+  input_obj
+}
+
 # ---- checks ------------------------------------------------------------------
 
 #' Check the arms recorded by the test step against the object as it is now
@@ -427,6 +485,10 @@ compute_log_fold_change.eSVD <- function(input_obj,
 #' With \code{bool_covariates_as_library = TRUE} every covariate is in the
 #' library and nothing is warned about.
 #'
+#' Called by the worker and by \code{eSVD}, which gives the warning before
+#' the fit and muffles the worker's by its class,
+#' \code{esvd_unadjusted_covariates}.
+#'
 #' @param covariates,case_control_variable,bool_covariates_as_library,bool_library_includes_interept,library_size_variable
 #'                     See \code{.compute_log_fold_change}.
 #' @param design_list  The value of \code{.donor_design}.
@@ -453,11 +515,18 @@ compute_log_fold_change.eSVD <- function(input_obj,
                               design_list$design_kept,
                               design_list$design_dropped))
   if(length(unadjusted_vec) > 0){
-    warning("covariate(s) `", paste0(unadjusted_vec, collapse = "`, `"),
-            "` vary within individuals, so they are not in the donor-level ",
-            "design, and they are not part of the library size ",
-            "(`bool_covariates_as_library = ", bool_covariates_as_library,
-            "`); the log fold change is not adjusted for them")
+    message_val <- paste0(
+      "covariate(s) `", paste0(unadjusted_vec, collapse = "`, `"),
+      "` vary within individuals, so they are not in the donor-level ",
+      "design, and they are not part of the library size ",
+      "(`bool_covariates_as_library = ", bool_covariates_as_library,
+      "`); the log fold change is not adjusted for them"
+    )
+    # The class lets `eSVD()`, which gives this warning before the fit,
+    # muffle the second one. `warningCondition()` needs R 3.6.
+    warning(structure(class = c("esvd_unadjusted_covariates",
+                                "warning", "condition"),
+                      list(message = message_val, call = NULL)))
   }
 
   invisible(unadjusted_vec)
@@ -778,12 +847,9 @@ compute_log_fold_change.eSVD <- function(input_obj,
   # cells, and it is refused. Names that are not the cells of `dat` are
   # ignored: `lookup_vec[as.character(x)]` leaves the lookup's names on its
   # value, and such a vector is in the right order.
-  if(!is.null(rownames(dat)) && !is.null(names(individual_vec)) &&
-     !identical(rownames(dat), names(individual_vec)) &&
-     setequal(rownames(dat), names(individual_vec))){
-    stop("`individual_vec` is named by the cells of `dat` in another order ",
-         "than the rows of `dat`; reorder it to the rows of `dat`")
-  }
+  .check_cell_order(name_vec = names(individual_vec),
+                    cell_vec = rownames(dat),
+                    arg_name = "individual_vec")
   donor_vec <- as.character(donor_vec)
 
   indicator_mat <- .donor_indicator(individual_vec = individual_vec,

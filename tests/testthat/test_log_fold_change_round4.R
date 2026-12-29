@@ -3,7 +3,7 @@ context("Test compute_log_fold_change: decisions V3 to V5 of round 4")
 # The tests of Kevin's answers to V3, V4 and V5 of
 # additional_context/phase4_2026-12-05_donor-wls.md (his answers are in
 # additional_context/2026-12-05_test-plan-donor-wls_decisions_round4.txt).
-# Written before the three fixes. Drafted by Claude; not yet reviewed.
+# Written before the three fixes. Drafted by Claude.
 
 .round4_esvd <- function(seurat_obj, bool_diet){
   .muffle_locfdr_fallback(

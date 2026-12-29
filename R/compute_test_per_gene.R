@@ -46,7 +46,9 @@
 #' \code{compute_test_statistic} does, and so are the settings of the
 #' posterior, under the names \code{compute_posterior} uses
 #' (\code{posterior_alpha_max} and so on). Calling the function again
-#' overwrites them.
+#' overwrites them. A log fold change that the object already had is
+#' removed, since it belongs to the earlier test; run
+#' \code{compute_log_fold_change} again.
 #' @examples
 #' set.seed(10)
 #' sim <- generate_null(cell_per_person = 15, num_genes = 40,
@@ -422,6 +424,7 @@ compute_test_per_gene <- function(input_obj,
   input_obj[["case_mean"]]     <- case_mean_vec
   input_obj[["control_mean"]]  <- control_mean_vec
   input_obj[["pvalue_list"]]   <- pvalue_list
+  input_obj <- .clear_log_fold_change(input_obj)
 
   # NOTE: we *deliberately* do NOT create / store posterior_mean_mat or posterior_var_mat
   # in input_obj[[latest_Fit_name]]

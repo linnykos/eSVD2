@@ -103,7 +103,7 @@ article still calls the columns placeholders (D4, see below).
   `compute_log_fold_change()` called directly still stops. Recommend (b).
   It needs a test that the object and its p-values survive.
   [[Kevin: Let's use your recommendation: "(b) eSVD() alone catches an error of this last step, warns with the message and returns the object with an NA pair"]]
-  Resolved: ✅ (round 4) built; test V3 in `test_log_fold_change_round4_claude.R`.
+  Resolved: ✅ (round 4) built; test V3 in `test_log_fold_change_round4.R`.
   What it costs: `param` has no `log2fc_*` entry on that path, and under
   `options(warn = 2)` the warning is itself an error (E3 of the Phase 5
   plan).
@@ -186,7 +186,7 @@ Kevin's answers are in
 `additional_context/2026-12-05_test-plan-donor-wls_decisions_round4.txt`
 and are quoted beside each item above.
 
-- **Tests first.** `tests/testthat/test_log_fold_change_round4_claude.R`
+- **Tests first.** `tests/testthat/test_log_fold_change_round4.R`
   (V3, V4, V5; 44 expectations) was written before the fixes and failed
   on all three: V3 with the planted error, V4 with "length of 'dimnames'
   [2] not equal to array extent", V5 with "missing value where TRUE/FALSE

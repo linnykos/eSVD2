@@ -103,7 +103,9 @@ before. The last save is after the p-values and
 before the log fold change, so the file holds
 everything but \code{log2fc_vec} and
 \code{log2fc_se_vec}; it still has \code{dat} and
-\code{covariates} whatever \code{bool_diet} is.}
+\code{covariates} whatever \code{bool_diet} is.
+If that last save fails, \code{eSVD} warns and
+goes on; an earlier save that fails is an error.}
 
 \item{k}{Number of latent dimensions; must not exceed the
 number of genes.}
@@ -179,7 +181,12 @@ individuals. So do, before any fitting, the two inputs for which
 \code{compute_log_fold_change} cannot give a fold change: fewer than 10
 genes, and a cohort with no more individuals than the columns of the
 individual-level design (a constant, the case indicator and every
-covariate that is constant within an individual). The recommended entry point, \code{eSVD_helper}, applies the
+covariate that is constant within an individual). With
+\code{bool_covariates_as_library = FALSE} it also warns before the fit
+about a covariate that varies within individuals, for which the fold
+change is then not adjusted.
+
+The recommended entry point, \code{eSVD_helper}, applies the
 cohort filters and removes all-zero genes before calling this function,
 and reinserts the removed genes afterwards with a \code{gene_status}
 record. It does \emph{not} refuse an underpowered cohort (few cells or few

@@ -21,7 +21,9 @@ compute_test_statistic <- function(input_obj, ...) {UseMethod("compute_test_stat
 #' vector with one entry per gene: \code{teststat_vec} (the Welch statistic),
 #' \code{case_mean} and \code{control_mean} (the mean over the individuals of
 #' each arm of their mean posterior expression). The individuals of each arm and
-#' \code{min_cells_per_individual} are recorded in \code{param}.
+#' \code{min_cells_per_individual} are recorded in \code{param}. A log fold
+#' change that the object already had is removed, since it belongs to the
+#' earlier test; run \code{compute_log_fold_change} again.
 #' @examples
 #' set.seed(10)
 #' sim <- generate_null(cell_per_person = 15, num_genes = 40,
@@ -102,7 +104,7 @@ compute_test_statistic.eSVD <- function(input_obj,
   input_obj[["teststat_vec"]] <- res$teststat_vec
   input_obj[["case_mean"]] <- res$case_mean
   input_obj[["control_mean"]] <- res$control_mean
-  input_obj
+  .clear_log_fold_change(input_obj)
 }
 
 #' Compute test statistics for matrices

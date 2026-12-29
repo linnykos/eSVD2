@@ -333,7 +333,7 @@ point; they pass today.
 
 ## Implementation status (round 5, 2026-12-05)
 
-Tests: `tests/testthat/test_log_fold_change_round5_claude.R`, 12 tests
+Tests: `tests/testthat/test_log_fold_change_round5.R`, 12 tests
 (E1, E2, E3, E4, E5, E6 twice, E7, E10, E11, E12, E13), written before the
 edits in `R/`. Against the unedited source E1 to E7 and E10 were red and
 E13 green; E11 and E12 were red through faults of the tests themselves
@@ -357,8 +357,10 @@ fixed before the source was touched.
 
 Five findings. One was fixed: the whole-number check of E10 held about
 three copies of a dense `dat`; it now reads one column at a time (E10's
-test still passes, and its revert check still fails). Four need Kevin and
-are **not built**:
+test still passes, and its revert check still fails). Four needed Kevin.
+He answered on 2026-12-29
+(`2026-12-29_test-plan-donor-wls_decisions_round6.txt`), and all four are
+built (see § Implementation status, round 6):
 
 - **R1. [DECISION]** E4's warning comes at the end of `eSVD()`, after the
   fit, although it depends on the input alone. Under `options(warn = 2)`
@@ -366,6 +368,11 @@ are **not built**:
   returned. Options: (a) leave; (b) `eSVD()` also raises it before the fit,
   beside its two other pre-fit checks of the fold change, and the worker's
   own is muffled inside `eSVD()` so it is not given twice. Recommend (b).
+  - [[Kevin: let's go with (b)]] **Built.** `eSVD()` calls
+    `.warn_unadjusted_covariates()` with the design it already builds
+    before the fit. The warning has the class
+    `esvd_unadjusted_covariates`, by which the later one is muffled; a
+    direct call of `compute_log_fold_change()` still warns.
 - **R2. [DECISION]** E7's check is at the last step only.
   `initialize_esvd()` stores a `metadata_individual` named by the cells in
   another order without a word, and the test steps read it by position, so
@@ -373,14 +380,91 @@ are **not built**:
   refuses the vector (pre-existing). Options: (a) leave; (b)
   `initialize_esvd()` makes the same comparison (same set of names,
   another order: stop). Recommend (b).
+  - [[Kevin: let's go with (b)]] **Built.** One helper,
+    `.check_individual_order()` in `R/utils.R` (renamed
+    `.check_cell_order()` in round 7), is called by both
+    `initialize_esvd()` and the worker. See S1 for the two sibling inputs.
 - **R3. [DECISION]** E10's check is exact: a count of `3 + 1e-12` (a
   matrix that went through `expm1(log1p())`) is refused. Options: (a) keep
   it exact, and have the message give the largest distance from a whole
   number and suggest `round()`; (b) accept entries within a tolerance and
   round them. Recommend (a): rounding silently is what "not allowed" rules
   out.
+  - [[Kevin: let's go with (a)]] **Built.** An infinite entry is reported
+    as such, and `round()` is suggested only when there is an entry it
+    can repair.
 - **R4. [DECISION]** E3's new `save()` is unguarded: if it fails (a full
   disk, a dropped network path) `eSVD()` stops with the p-values computed
   and not returned. The four earlier saves are unguarded too, but stop
   before the work is done. Options: (a) leave; (b) this last save turns its
   error into a warning. Recommend (b).
+  - [[Kevin: let's go with (b)]] **Built.** The warning says that the file
+    may be missing or incomplete. Under `options(warn = 2)` it is still an
+    error, as every warning is.
+
+## Implementation status (round 6, 2026-12-29)
+
+Tests: `tests/testthat/test_log_fold_change_round6.R`, 5 tests (R1
+twice, R2, R3, R4), written before the edits in `R/` and red against the
+unedited source.
+
+| ID | Where | Revert check (fix removed alone in a scratch copy) |
+|---|---|---|
+| R1 | `eSVD()` (the early warning; the muffling of the later one) | R1 red, each half alone |
+| R2 | `initialize_esvd()`, `.check_individual_order()` | R2 red (E7 red when the worker's call is removed) |
+| R3 | `initialize_esvd()`, `.summarize_fractional()` | R3 red |
+| R4 | `eSVD()` | R4 red |
+
+### Found in round 6, built in round 7
+
+- **S1. [DECISION]** R2's check covers the individuals only.
+  `initialize_esvd()` also takes `covariates` whose row names are the cells
+  of `dat` in another order, and a `metadata_case_control` named that way,
+  and uses both by position. For `covariates` the fold change refuses the
+  object at the last step (I9), after the p-values were computed with the
+  wrong covariates; a stage-by-stage user who stops at `compute_pvalue()`
+  hears nothing. `eSVD()` and `eSVD_helper()` build both themselves and are
+  not affected. Options: (a) leave; (b) the same comparison for both, in
+  the same place. Recommend (b).
+  - **[verified: fails]** both permuted inputs are accepted without a
+    message (`generate_null()`, 120 cells).
+  - [[Kevin: yes, I agree with your recommendation]] **Built.** The three
+    inputs go through `.check_cell_order()`.
+- **S2. [DECISION]** Rerunning the test step leaves the old fold change on
+  the object. `compute_test_statistic()` and `compute_test_per_gene()`
+  store new statistics and do not touch `log2fc_vec` and `log2fc_se_vec`,
+  so after a change of the arms `report_results()` puts the old fold change
+  beside the new p-value. Found by `/code-review`. `eSVD()` and
+  `eSVD_helper()` are not affected, since the fold change follows the test
+  there. Options: (a) leave, and say so in the documentation; (b) the two
+  functions remove the pair and its `param` entries when they store their
+  result, so that the report is `NA` until `compute_log_fold_change()` is
+  rerun; `recompute_pvalue()`, which must keep the pair, puts it back.
+  Recommend (b).
+  - **[verified: fails]** with the arms swapped and the test rerun, the
+    statistics have correlation -1 with the old ones and the pair is
+    identical.
+  - [[Kevin: yes, let's do this to avoid confusions]] **Built.** Both
+    functions call `.clear_log_fold_change()`, which removes the two
+    vectors and the five `param` entries. `recompute_pvalue()` copies them
+    back from its input with `.restore_log_fold_change()`. Consequence: a
+    stage-by-stage script that reruns the test has to rerun
+    `compute_log_fold_change()` as well.
+
+## Implementation status (round 7, 2026-12-29)
+
+Kevin's answers are in
+`2026-12-29_test-plan-donor-wls_decisions_round7.txt`. The four tests (S1,
+S2 three times) are in `tests/testthat/test_log_fold_change_round7.R`. S1
+and the first S2 test were red against the unedited source. The second S2
+test (`recompute_pvalue()` keeps the pair) passed before, and it is red
+when the restoring is removed. Each check of S1 and each call of S2,
+removed alone in a scratch copy, turns a test red.
+
+`/code-review` of the round-7 diff gave two findings. One is fixed, with the
+third S2 test, red before the fix: `recompute_pvalue()` put the pair back
+even when the arms of the object had changed, and now removes it with a
+warning. The other is covered by Q1 of the first plan and was left: an
+object saved by 1.2.0 keeps its delta-method pair through
+`recompute_pvalue()` until `compute_log_fold_change()` is run on it. No
+question is open.

@@ -26,7 +26,9 @@ contribute; see \code{compute_test_statistic.default}.}
 vector with one entry per gene: \code{teststat_vec} (the Welch statistic),
 \code{case_mean} and \code{control_mean} (the mean over the individuals of
 each arm of their mean posterior expression). The individuals of each arm and
-\code{min_cells_per_individual} are recorded in \code{param}.
+\code{min_cells_per_individual} are recorded in \code{param}. A log fold
+change that the object already had is removed, since it belongs to the
+earlier test; run \code{compute_log_fold_change} again.
 }
 \description{
 Compute test statistics for eSVD object

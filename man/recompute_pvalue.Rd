@@ -41,9 +41,13 @@ expensive part of an analysis and does not depend on the cap on the
 nuisance rate; see \code{estimate_nuisance}. This function takes a fitted
 and tested \code{eSVD} object, applies another \code{cap_multiplier} to the
 maximum-likelihood rates stored on it, and repeats what comes after the
-rates: the posterior, the test statistic, the log2 fold change and the
-p-values. Nothing is estimated again, and every other setting is the one
-recorded in \code{input_obj$param} when the object was built.
+rates: the posterior, the test statistic and the p-values. Nothing is
+estimated again, and every other setting is the one recorded in
+\code{input_obj$param} when the object was built. The log2 fold change and
+its standard error (see \code{compute_log_fold_change}) do not depend on
+the nuisance rate and are kept as they are, unless the arms of the
+object were changed since the last test, in which case they are removed
+with a warning.
 }
 \details{
 The posterior needs the counts and the covariates. An object built with

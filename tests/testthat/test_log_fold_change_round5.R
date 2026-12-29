@@ -5,7 +5,7 @@ context("Test compute_log_fold_change: decisions E1 to E13 of round 5")
 # are in additional_context/2026-12-05_test-plan-donor-wls_decisions_round5.txt)
 # and the three tests of behaviour already decided, E11 to E13. E1 to E7 and
 # E10 were written before their fixes. E8 changes nothing and E9 is an
-# example, so neither has a test. Drafted by Claude; not yet reviewed.
+# example, so neither has a test. Drafted by Claude.
 
 .round5_init <- function(dat){
   dat_list <- .tiny_data()

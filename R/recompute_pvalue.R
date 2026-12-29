@@ -5,9 +5,13 @@
 #' nuisance rate; see \code{estimate_nuisance}. This function takes a fitted
 #' and tested \code{eSVD} object, applies another \code{cap_multiplier} to the
 #' maximum-likelihood rates stored on it, and repeats what comes after the
-#' rates: the posterior, the test statistic, the log2 fold change and the
-#' p-values. Nothing is estimated again, and every other setting is the one
-#' recorded in \code{input_obj$param} when the object was built.
+#' rates: the posterior, the test statistic and the p-values. Nothing is
+#' estimated again, and every other setting is the one recorded in
+#' \code{input_obj$param} when the object was built. The log2 fold change and
+#' its standard error (see \code{compute_log_fold_change}) do not depend on
+#' the nuisance rate and are kept as they are, unless the arms of the
+#' object were changed since the last test, in which case they are removed
+#' with a warning.
 #'
 #' The posterior needs the counts and the covariates. An object built with
 #' \code{eSVD(bool_diet = FALSE)}, or stage by stage, carries them. An object
@@ -158,6 +162,26 @@ recompute_pvalue <- function(input_obj,
     eSVD_obj[["dat"]] <- NULL
   }
   if(!bool_has_covariates) eSVD_obj[["covariates"]] <- NULL
+  # The test step removed the pair. It is copied from the input, which has
+  # it for every gene, so this comes after the genes are reinserted. The
+  # test step read the arms from the object as it is now, and a pair of
+  # other arms would contradict the new p-values.
+  bool_same_arms <- all(vapply(
+    c("test_case_individuals", "test_control_individuals"),
+    function(name){
+      setequal(as.character(input_obj$param[[name]]),
+               as.character(eSVD_obj$param[[name]]))
+    },
+    logical(1)
+  ))
+  if(bool_same_arms){
+    eSVD_obj <- .restore_log_fold_change(input_obj = eSVD_obj,
+                                         reference_obj = input_obj)
+  } else if(any(.log2fc_elements() %in% names(input_obj))){
+    warning("the arms of `input_obj` changed since its log fold change was ",
+            "computed, so the log fold change was removed; run ",
+            "`compute_log_fold_change()` again")
+  }
 
   # Removing an element and adding it back moves it to the end; return the
   # object in the layout it came in.

@@ -28,33 +28,39 @@ Resolves the location names declared in the master `CLAUDE.md` → *External Loc
 
 Name the machine specifically enough that another collaborator can tell whether it is reachable to them. **A missing row means unknown; only an explicit *(not present)* row means known-absent.**
 
-## Project Status (as of 2026-12-05)
+## Project Status (as of 2026-12-29)
 
-**The port of `donor_wls@esvd_nofloor` is in `R/` with Kevin's round-4
-and round-5 decisions built (session 49, uncommitted, branch `kevin`;
-round 4 is committed as `9b8cc19`).** `R/compute_log_fold_change.R` holds
-the exported `compute_log_fold_change()`, the worker and its helpers.
-Round 5 (E1 to E10 of
-`additional_context/test-plan_2026-12-05_donor-wls-phase5.md`, every
-answer folded in there): `initialize_esvd()` refuses gene names that are
-absent, missing, empty or duplicated (E1) and counts that are not whole
-numbers (E10); `block_size` must be one whole number of at least 1 (E2);
-`eSVD()` saves to `intermediate_save` once more after the p-values (E3)
-and records a failure of the last step as `param$log2fc_error`, which a
-later success removes (E5); the worker warns, by name, about a covariate
-that is in neither the library nor the donor design (E4); three stops
-name the right input (E6); an `individual_vec` named by the cells of
-`dat` in another order is refused, other names are ignored (E7, narrowed
-by Kevin in session); E8 nothing; E9 the example prints its table.
-Suite: 34 files, 399 tests, 2933 expectations, 0 failed, 0 skipped,
-0 warnings. `R CMD check --as-cran` on `eSVD2_1.3.0.tar.gz`, built after
-the last edit: `Status: 3 NOTEs` (CRAN incoming feasibility; top-level
-files; HTML version of manual), the baseline, with
-`[ FAIL 0 | WARN 0 | SKIP 20 | PASS 2488 ]` inside the check. Each fix
-was removed alone in a scratch copy and is caught by its test. The code
-review left four decisions, R1 to R4, at the end of the Phase 5 plan;
-none is built. Not done: the ASD article (D4), the rendered
-`vignettes/eSVD2.html`, the pkgdown site.
+**The port of `donor_wls@esvd_nofloor` is in `R/` with Kevin's decisions
+of rounds 4 to 7 built, and the documents are up to date with it (sessions
+51 and 52, uncommitted on branch `kevin`; rounds 4 and 5 are `9b8cc19` and
+`1df0dcd`).** `R/compute_log_fold_change.R` holds the exported
+`compute_log_fold_change()`, the worker and its helpers. The decisions E1
+to E10 and R1 to R4, with what was built for each, are in
+`additional_context/test-plan_2026-12-05_donor-wls-phase5.md`. Round 6:
+`eSVD()` gives the unadjusted-covariate warning before the fit (R1);
+`initialize_esvd()` refuses individuals named by reordered cells (R2); the
+non-integer message gives the largest distance and suggests `round()`
+(R3); a failure of the last `intermediate_save` only warns (R4). Round 7:
+`initialize_esvd()` makes R2's comparison for `covariates` and
+`metadata_case_control` too (S1); the two functions that store a test
+statistic remove the fold change, and `recompute_pvalue()` puts it back
+only when the arms are those of the last test, and otherwise warns (S2).
+No decision on the port is open.
+Suite: 36 files, 408 tests, 3037 expectations, 0 failed, 0 skipped, 0
+warnings. `R CMD check --as-cran` on `eSVD2_1.3.0.tar.gz`, built after the
+last package edit: `Status: 3 NOTEs` (new submission; unable to verify
+current time, which is the time server; HTML Tidy), with `[ FAIL 0 | WARN
+0 | SKIP 20 | PASS 2592 ]` inside. The top-level `figure/` folder is
+deleted, and its NOTE with it.
+
+**The ASD article was rerun under 1.3.0 (session 51, D4 done).** One fit
+of 31 minutes on `asd_seurat.RData` in the parent folder of the clone gave
+every pasted number and figure: 244 genes at FDR 0.05, shift -0.105,
+donor design `age`, `sex_F`, `Capbatch_CB4`. The stage-by-stage
+comparison near the end of the article is still the 1.2.0 run and says
+so. README, `eSVD2.Rmd` and `asd-preprocess.Rmd` say 1.3.0; the
+preprocessing output is still the 1.2.0 run and says so. The public
+pkgdown site changes only when `master` is pushed.
 
 **The tests of the port (Phase 3, sessions 44 to 46, committed as
 `83a29c0`).** 104 tests in four `_claude` files under `tests/testthat/`
@@ -224,9 +230,8 @@ misleading comments, roxygen blocks and two message strings in `R/` and
 made both posterior paths and `eSVD()` refuse the same nonsensical settings
 through `.check_posterior_args()`. All three are committed as `b0dd8f2`.
 
-**Two files in `tests/testthat/` carry the `_claude` suffix and wait
-for Kevin's review and rename**: `test_log_fold_change_round4_claude.R`
-(V3 to V5) and `test_log_fold_change_round5_claude.R` (E1 to E13).
+The test files of rounds 4 to 7 are reviewed and carry no `_claude` suffix
+(session 52).
 `test_initialization_negative_counts.R` is the former
 `test_initialization_claude.R` (the plain name was taken).
 
@@ -268,7 +273,6 @@ is labelled as the build machine's (session 28). The CI fix is untested until
 **What stands between the package and a submission**:
 
 - deciding what the real-data result of session 22 means for the default cap;
-- Kevin's answers to R1 to R4 (the review of the round-5 diff);
 - `Authors@R`;
 - the misspelled argument names;
 - the rank-deficiency refusal, which now bites the ASD article's own design;
@@ -903,6 +907,9 @@ is labelled as the build machine's (session 28). The CI fix is untested until
 - `devtools::document()` (roxygen2 8.1.0 here) rewrites `RoxygenNote:
   7.3.3` to `Config/roxygen2/version: 8.1.0`; reverted in sessions 9 and 10
   (Q11 in the readiness doc).
+- A scratch copy of the package must not carry `src/*.o` from
+  `load_all()`: they are compiled at `-O0`, `R CMD INSTALL` reuses them,
+  and a fit then takes about 15 times as long.
 - `R CMD build` with the vignette needs pandoc; RStudio's copy at
   `/Applications/RStudio.app/Contents/Resources/app/quarto/bin/tools/aarch64`
   prepended to `PATH` works. Run with `_R_CHECK_FORCE_SUGGESTS_=false`
@@ -910,28 +917,13 @@ is labelled as the build machine's (session 28). The CI fix is untested until
 
 ## Open Questions / Next Steps
 
-**From the code review of the round-5 diff (end of
-`additional_context/test-plan_2026-12-05_donor-wls-phase5.md`; none is
-built):**
-- R1: E4's warning comes after the fit although it depends on the input
-  alone; recommended that `eSVD()` also raise it before fitting.
-- R2: `initialize_esvd()` stores a `metadata_individual` named by the
-  cells in another order, and the p-value steps use it by position;
-  recommended the check of E7 there too.
-- R3: E10's check is exact (`3 + 1e-12` is refused); recommended keeping
-  it exact with a message that gives the largest distance and suggests
-  `round()`.
-- R4: E3's last `save()` is unguarded, so a failed save loses a finished
-  fit; recommended turning its error into a warning.
+**From the port of `donor_wls`:**
+- `CRAN_READINESS.md` still describes 1.2.0.
 - Whether `initialize_esvd()` itself should refuse
   `case_control_variable = NULL` (V4 was built as option (a) only; the
   second sentence of Kevin's answer may ask for more).
-- Review `tests/testthat/test_log_fold_change_round4_claude.R` (V3 to V5)
-  and `test_log_fold_change_round5_claude.R` (E1 to E13), and rename them.
-- D4: rewrite the fold-change section of `vignettes/articles/asd.Rmd`
-  with the Velmeshev cohort refitted under 1.3.0 (it still calls the
-  columns placeholders); rebuild `vignettes/eSVD2.html` and the pkgdown
-  site, and add the new function to any reference index.
+- Merge `kevin` into `master` and push, so that the site and the GitHub
+  install get 1.3.0.
 - Tolerance rule for any new comparison of two runs of the port (F1):
   1e-8 on the uncentred fold change and everything upstream of the
   variance trend, 1e-4 relative on the SE, the shift and the centred

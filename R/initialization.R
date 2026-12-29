@@ -15,15 +15,20 @@
 #'                                 an error that names the duplicated genes.
 #'                                 The entries are counts: a negative entry and an entry that is
 #'                                 not a whole number are each an error that gives the number of
-#'                                 such entries (\code{NA} entries are set to 0 first). This is
+#'                                 such entries (\code{NA} entries are set to 0 first). The second
+#'                                 check is exact, so counts that carry rounding error need
+#'                                 \code{round()} first. This is
 #'                                 the one place the package checks the gene names, the sign and
 #'                                 the whole numbers; the later steps rely on it.
 #' @param covariates               \code{matrix} object with \eqn{n} rows with the same rownames as \code{dat} where the columns
-#'                                 represent the different covariates.
+#'                                 represent the different covariates. The rows are matched by position;
+#'                                 row names that are those of \code{dat} in another order are an error.
 #'                                 Notably, this should contain only numerical columns (i.e., all categorical
 #'                                 variables should have already been split into numerous indicator variables), and all the columns
 #'                                 in \code{covariates} will (strictly speaking) be included in the eSVD matrix factorization model.
 #' @param metadata_individual      \code{factor} vector of length \eqn{n} that denotes which cell originates from which individual.
+#'                                 It is matched to the rows of \code{dat} by position. If it is named by the row
+#'                                 names of \code{dat} in another order, that is an error; any other names are ignored.
 #' @param bool_intercept           Boolean on whether or not an intercept will be included as a covariate.
 #' @param case_control_variable    A string of the column name of \code{covariates} which depicts the case-control
 #'                                 status of each cell. Notably, this should be a binary variable where a \code{1}
@@ -34,6 +39,8 @@
 #' @param library_size_variable    A string of the variable name (which must be in \code{covariates}) of which variable denotes the sequenced (i.e., observed) library size.
 #' @param metadata_case_control    (Optional) vector of length \eqn{n} with values strictly 0 or 1 that denotes if a cell is from cases or controls.
 #'                                 By default, this is set to \code{NULL} since the code will extract this information from \code{covariates}.
+#'                                 It is matched to the rows of \code{dat} by position, with the same check of its names
+#'                                 as \code{metadata_individual}.
 #' @param offset_variables         A vector of strings depicting which column names in \code{covariate} will
 #'                                 be set to have a coefficient of \code{1} automatically (i.e., there will be no estimation
 #'                                 of their coefficient).
@@ -107,6 +114,17 @@ initialize_esvd <- function(dat,
          "); the genes are matched by name, so every name must be unique")
   }
 
+  # Every step reads these three by position.
+  .check_cell_order(name_vec = rownames(covariates),
+                    cell_vec = rownames(dat),
+                    arg_name = "covariates")
+  .check_cell_order(name_vec = names(metadata_individual),
+                    cell_vec = rownames(dat),
+                    arg_name = "metadata_individual")
+  .check_cell_order(name_vec = names(metadata_case_control),
+                    cell_vec = rownames(dat),
+                    arg_name = "metadata_case_control")
+
   n <- nrow(dat); p <- ncol(dat)
   if(anyNA(covariates) || any(!is.finite(covariates))){
     stop("`covariates` contains NA or non-finite entries")
@@ -149,18 +167,27 @@ initialize_esvd <- function(dat,
   # The model is Poisson given the rate, so an entry that is not a whole
   # number is not a count, and nothing downstream would notice it. An
   # infinite entry is counted here as well. A dense matrix is read one
-  # column at a time, so that the check holds no second copy of it.
-  count_fractional <- function(vec) sum(!is.finite(vec) | vec != round(vec))
+  # column at a time, so that the check holds no second copy of it. The
+  # check is exact on purpose: rounding is left to the user, and the largest
+  # distance tells rounding error from values that are not counts.
   if(is.matrix(dat)){
-    num_fractional <- sum(vapply(seq_len(ncol(dat)), function(j){
-      count_fractional(dat[, j])
-    }, numeric(1)))
+    fractional_mat <- vapply(seq_len(ncol(dat)), function(j){
+      .summarize_fractional(dat[, j])
+    }, numeric(3))
   } else {
-    num_fractional <- count_fractional(dat@x)
+    fractional_mat <- matrix(.summarize_fractional(dat@x), nrow = 3)
   }
-  if(num_fractional > 0){
-    stop("`dat` has ", num_fractional, " entries that are not integer ",
-         "counts; every entry must be a whole number")
+  num_fractional <- sum(fractional_mat[1,])
+  num_infinite <- sum(fractional_mat[2,])
+  if(num_fractional + num_infinite > 0){
+    stop("`dat` has ", num_fractional + num_infinite, " entries that are ",
+         "not integer counts; every entry must be a whole number. ",
+         if(num_infinite > 0) paste0(num_infinite, " of them are infinite. "),
+         if(num_fractional > 0) paste0(
+           "The largest distance of an entry from a whole number is ",
+           signif(max(fractional_mat[3,]), 3), "; if the entries are counts ",
+           "up to rounding error, apply `round()` to the counts first"
+         ))
   }
 
   # An all-zero gene makes glmnet warn and return the wrong lambda's fit,
@@ -215,6 +242,22 @@ initialize_esvd <- function(dat,
 }
 
 #####################
+
+#' Count the entries that are not whole numbers
+#'
+#' @param vec  Numeric vector with no \code{NA}.
+#'
+#' @returns Numeric vector of length 3: the number of finite entries that
+#' are not whole numbers, the number of infinite entries, and the largest
+#' distance of a finite entry from a whole number (0 when there is none).
+#' @noRd
+.summarize_fractional <- function(vec){
+  bool_finite <- is.finite(vec)
+  if(!all(bool_finite)) vec <- vec[bool_finite]
+  distance_vec <- abs(vec - round(vec))
+
+  c(sum(distance_vec > 0), sum(!bool_finite), max(distance_vec, 0))
+}
 
 .initialize_coefficient <- function(bool_intercept,
                                     covariates,

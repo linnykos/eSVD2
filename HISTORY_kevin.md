@@ -1207,3 +1207,30 @@ would write first.
 - Open: R1 to R4; review and rename of the two `_claude` test files; D4, the rendered vignette and the pkgdown site.
 - Suite under `NOT_CRAN=true`: 34 files, 399 tests, 2933 expectations, 0 failed, 0 skipped, 0 warnings.
 - `R CMD check --as-cran` on `eSVD2_1.3.0.tar.gz`, built after the last edit: `Status: 3 NOTEs` (CRAN incoming feasibility; top-level files; HTML version of manual), the baseline, with `[ FAIL 0 | WARN 0 | SKIP 20 | PASS 2488 ]` inside the check.
+
+### [2026-12-21] (Session 50 — status check of the `donor_wls` port)
+- Kevin asked where the repository stands; nothing in `R/`, `tests/` or `additional_context/` was changed.
+- Finding: session 49's work is committed as `1df0dcd` (2026-12-06), the working tree is clean, and `kevin` is one commit ahead of `origin/kevin` (not pushed).
+- Open: R1 to R4, the review and rename of the two `_claude` test files, D4, the rendered vignette and the pkgdown site (unchanged from session 49).
+
+### [2026-12-29] (Session 51 — R1 to R4 built, the ASD article rerun under 1.3.0)
+- Kevin answered R1 (b), R2 (b), R3 (a), R4 (b) (`additional_context/2026-12-29_test-plan-donor-wls_decisions_round6.txt`); built tests first (`test_log_fold_change_round6_claude.R`), and each fix removed alone in a scratch copy turns its test red.
+- Rationale (R1): the warning has the class `esvd_unadjusted_covariates` so that `eSVD()` can muffle the later copy without matching its text; `warningCondition()` was not used, since it needs R 3.6 and DESCRIPTION allows 3.5.
+- Plan mode was not entered (the master `CLAUDE.md` asks for it): the plan file and the four answers fixed each change.
+- Resolved (D4): the ASD cohort was refitted (31 minutes) and the article's fold-change section restored for the new pair, with `logfc_se.png` and `logfc_forest.png`; the pair recomputed from the diet object equals the stored one exactly.
+- Finding: removing the fold-change section in session 39 had also removed the definitions of `fit` and `gandal_genes`, so the article's later chunks could not run; every chunk but the fit was run in order this time.
+- Finding: two statements of the 1.2.0 article were wrong against its own output (all ten top genes capped: 8 are; the four-gene chunk did not give the four genes printed), and capped genes are found at all expression levels rather than among the well-expressed ones; all corrected.
+- Finding: the 1.3.0 fit gives 244 genes at FDR 0.05 against 243 under 1.2.0; package versions also changed in between, and the cause was not traced.
+- Open (S1): `initialize_esvd()` accepts reordered `covariates` or `metadata_case_control`. Open (S2, from `/code-review`): a rerun of the test step leaves the old fold change on the object. Both reproduced, neither built.
+- Suite: 35 files, 404 tests, 0 failed, 0 warnings; `R CMD check --as-cran`: `Status: 4 NOTEs` (new submission; unable to verify current time; top-level `figure`; HTML Tidy), `[ FAIL 0 | WARN 0 | SKIP 20 | PASS 2532 ]` inside the check.
+
+### [2026-12-29] (Session 52 — S1 and S2 built, test files renamed, `figure/` deleted)
+- Kevin answered S1 and S2 (both as recommended) and approved the renames and the deletion (`additional_context/2026-12-29_test-plan-donor-wls_decisions_round7.txt`).
+- Built tests first (`test_log_fold_change_round7_claude.R`, 4 tests); each check of S1 and each call of S2 removed alone in a scratch copy turns a test red.
+- Rationale (S2): `recompute_pvalue()` goes through the test step, so it copies the pair back from its input after the removed genes are reinserted; the names of what is cleared and restored are in one place, `.log2fc_elements()` and `.log2fc_param_names()`.
+- Finding (`/code-review`): `recompute_pvalue()` reads the arms from the object as it is now, so a pair put back after a change of `case_control` would contradict the new p-values; it is now left out with a warning.
+- Decision (Claude's): the review's other finding, that an object saved by 1.2.0 keeps its delta-method pair through `recompute_pvalue()`, was left, since Q1 of the first plan accepted it and NEWS says so.
+- Finding: the help page of `recompute_pvalue()` said that it recomputes the fold change, which has not been true since the port; corrected.
+- Open: review and rename of the round-7 test file; merge of `kevin` into `master`; `CRAN_READINESS.md` still describes 1.2.0.
+- Suite: 36 files, 408 tests, 3037 expectations, 0 failed, 0 skipped, 0 warnings; `R CMD check --as-cran`: `Status: 3 NOTEs` (new submission; unable to verify current time; HTML Tidy), `[ FAIL 0 | WARN 0 | SKIP 20 | PASS 2592 ]` inside the check.
+- Follow-up, same day: Kevin reviewed the round-7 tests, including the one for Claude's choice that `recompute_pvalue()` removes the pair with a warning (not an error) when the arms changed; the file is now `test_log_fold_change_round7.R`. This closes the first open item above.

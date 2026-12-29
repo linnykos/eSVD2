@@ -70,6 +70,32 @@
   which(Matrix::colSums(dat, na.rm = TRUE) == 0)
 }
 
+#' Stop when an input is named by the cells in another order
+#'
+#' The inputs of \code{initialize_esvd} are matched to the cells by position.
+#' Shared by that function, which stores what the later steps read, and by
+#' the worker of \code{compute_log_fold_change}. Only the names of the cells
+#' in another order are refused: names that are not the cells' are what a
+#' lookup (\code{lookup_vec[as.character(x)]}) leaves behind, and are
+#' ignored.
+#'
+#' @param name_vec  The names (or row names) of the input, or \code{NULL}.
+#' @param cell_vec  The cell names, or \code{NULL}.
+#' @param arg_name  The name of the argument, for the message.
+#'
+#' @returns \code{TRUE}, invisibly.
+#' @noRd
+.check_cell_order <- function(name_vec, cell_vec, arg_name){
+  if(!is.null(cell_vec) && !is.null(name_vec) &&
+     !identical(cell_vec, name_vec) && setequal(cell_vec, name_vec)){
+    stop("`", arg_name, "` is named by the cells of `dat` in another order ",
+         "than the rows of `dat`; it is matched to the cells by position, ",
+         "so reorder it first")
+  }
+
+  invisible(TRUE)
+}
+
 # An integer attribute set by the C++ optimizers, or 0 when absent (a matrix
 # that never went through `opt_x`/`opt_yz`).
 .attr_or_zero <- function(mat, attr_name){

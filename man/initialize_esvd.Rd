@@ -28,17 +28,22 @@ names, with a missing or empty one, or with a duplicated one is
 an error that names the duplicated genes.
 The entries are counts: a negative entry and an entry that is
 not a whole number are each an error that gives the number of
-such entries (\code{NA} entries are set to 0 first). This is
+such entries (\code{NA} entries are set to 0 first). The second
+check is exact, so counts that carry rounding error need
+\code{round()} first. This is
 the one place the package checks the gene names, the sign and
 the whole numbers; the later steps rely on it.}
 
 \item{covariates}{\code{matrix} object with \eqn{n} rows with the same rownames as \code{dat} where the columns
-represent the different covariates.
+represent the different covariates. The rows are matched by position;
+row names that are those of \code{dat} in another order are an error.
 Notably, this should contain only numerical columns (i.e., all categorical
 variables should have already been split into numerous indicator variables), and all the columns
 in \code{covariates} will (strictly speaking) be included in the eSVD matrix factorization model.}
 
-\item{metadata_individual}{\code{factor} vector of length \eqn{n} that denotes which cell originates from which individual.}
+\item{metadata_individual}{\code{factor} vector of length \eqn{n} that denotes which cell originates from which individual.
+It is matched to the rows of \code{dat} by position. If it is named by the row
+names of \code{dat} in another order, that is an error; any other names are ignored.}
 
 \item{bool_intercept}{Boolean on whether or not an intercept will be included as a covariate.}
 
@@ -58,7 +63,9 @@ be set to have a coefficient of \code{1} automatically (i.e., there will be no e
 of their coefficient).}
 
 \item{metadata_case_control}{(Optional) vector of length \eqn{n} with values strictly 0 or 1 that denotes if a cell is from cases or controls.
-By default, this is set to \code{NULL} since the code will extract this information from \code{covariates}.}
+By default, this is set to \code{NULL} since the code will extract this information from \code{covariates}.
+It is matched to the rows of \code{dat} by position, with the same check of its names
+as \code{metadata_individual}.}
 
 \item{verbose}{Integer}
 }

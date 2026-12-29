@@ -1,7 +1,7 @@
 ---
 title: "eSVD-DE Overview"
 author: "Kevin Z. Lin"
-date: "2024-06-15"
+date: "2026-12-29"
 output: 
   rmarkdown::html_vignette:
     df_print: "kable"
@@ -26,11 +26,13 @@ This vignette was rendered with `eSVD2` version `r utils::packageVersion("eSVD2"
 
 # Overview
 
-Broadly speaking, eSVD-DE (the name of the method, which is implemented in the `eSVD2` package) is a pipeline of 6 different function calls. The procedure starts with primarily 3 inputs, 
+Broadly speaking, eSVD-DE (the name of the method, which is implemented in the `eSVD2` package) is a pipeline of function calls, which this vignette goes through in 8 steps: Steps 1 to 6 fit the model and compute the p-values, Step 7 computes the log fold changes, and Step 8 collects everything into one table. (`eSVD2::eSVD_helper()` runs all of them, apart from the last, in one call on a Seurat object.) The procedure starts with primarily 3 inputs, 
 
 - `dat`, either `matrix` or `dgCMatrix`, with `n` rows (for `n` cells) and `p` columns (for `p` genes). We advise making sure each row/column of either matrix has non-zero variance prior to using this pipeline.
 - `covariates`, a `matrix` with `n` rows with the same rownames as `dat` where the columns represent the different covariates Notably, this should contain only numerical columns (i.e., all categorical variables should have already been split into numerous indicator variables), and all the columns in `covariates` will (strictly speaking) be included in the eSVD matrix factorization model.
-- `metadata_individual`, a `factor` vector with length `n` which denotes which cell originates from which individual.
+- `metadata_individual`, a `factor` vector with length `n` which denotes which cell originates from which individual. It is matched to the rows of `dat` by position.
+
+The entries of `dat` must be raw counts, that is, non-negative whole numbers, and every gene needs its own column name. `eSVD2::initialize_esvd()` stops otherwise.
 
 ```{r, message = FALSE}
 library(eSVD2)
@@ -202,7 +204,7 @@ names(eSVD_obj)
 ```
 
 * **Step 6 (Computing the p-values):** 
-Lastly, we can compute the p-values via the `eSVD2::compute_pvalue()` function.
+Now we can compute the p-values via the `eSVD2::compute_pvalue()` function.
 
 ```{r}
 set.seed(10)

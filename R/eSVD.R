@@ -18,7 +18,12 @@
 #' \code{compute_log_fold_change} cannot give a fold change: fewer than 10
 #' genes, and a cohort with no more individuals than the columns of the
 #' individual-level design (a constant, the case indicator and every
-#' covariate that is constant within an individual). The recommended entry point, \code{eSVD_helper}, applies the
+#' covariate that is constant within an individual). With
+#' \code{bool_covariates_as_library = FALSE} it also warns before the fit
+#' about a covariate that varies within individuals, for which the fold
+#' change is then not adjusted.
+#'
+#' The recommended entry point, \code{eSVD_helper}, applies the
 #' cohort filters and removes all-zero genes before calling this function,
 #' and reinserts the removed genes afterwards with a \code{gene_status}
 #' record. It does \emph{not} refuse an underpowered cohort (few cells or few
@@ -90,6 +95,8 @@
 #'                          everything but \code{log2fc_vec} and
 #'                          \code{log2fc_se_vec}; it still has \code{dat} and
 #'                          \code{covariates} whatever \code{bool_diet} is.
+#'                          If that last save fails, \code{eSVD} warns and
+#'                          goes on; an earlier save that fails is an error.
 #' @param k                 Number of latent dimensions; must not exceed the
 #'                          number of genes.
 #' @param l2pen             L2 penalty for \code{opt_esvd}.
@@ -286,6 +293,7 @@ eSVD <- function(batch_var_prefix, # a variable inside categorical_vars. Can be 
                                          numerical_vars = numerical_vars)
   case_control_variable <- input_list$case_control_variable
   covariates <- input_list$covariates
+  library_size_variable <- "Log_UMI" # the name `format_covariates()` gives it
 
   # `compute_log_fold_change()` runs last and refuses a cohort with fewer
   # than 10 genes or with no residual degree of freedom in its donor-level
@@ -312,6 +320,17 @@ eSVD <- function(batch_var_prefix, # a variable inside categorical_vars. Can be 
   )
   .check_log2fc_residual_df(num_donors = length(tested_vec),
                             num_columns = ncol(design_list$design_mat))
+  # Given here because it depends on the input alone: the user can stop the
+  # run before the fit, and under `options(warn = 2)` the run stops itself.
+  # The last step gives it again, and that one is muffled below.
+  .warn_unadjusted_covariates(
+    covariates = covariates,
+    design_list = design_list,
+    case_control_variable = case_control_variable,
+    bool_covariates_as_library = bool_covariates_as_library,
+    bool_library_includes_interept = bool_library_includes_interept,
+    library_size_variable = library_size_variable
+  )
 
   if(verbose > 0) print("Initialization")
   eSVD_obj <- initialize_esvd(dat = mat,
@@ -320,6 +339,7 @@ eSVD <- function(batch_var_prefix, # a variable inside categorical_vars. Can be 
                               bool_intercept = bool_intercept,
                               k = k,
                               lambda = lambda,
+                              library_size_variable = library_size_variable,
                               metadata_case_control = covariates[,case_control_variable],
                               metadata_individual = input_list$individual_vec,
                               verbose = verbose - 1)
@@ -464,10 +484,19 @@ eSVD <- function(batch_var_prefix, # a variable inside categorical_vars. Can be 
 
   # The last save: everything but the fold change. Under `options(warn = 2)`
   # the warning below is an error and no object is returned, and this file
-  # is then the only copy of the fit and its p-values.
+  # is then the only copy of the fit and its p-values. The earlier saves
+  # stop on a failure; by now the work is done, so this one only warns.
   if(!is.null(intermediate_save)){
-    save(eSVD_obj,
-         file = intermediate_save)
+    tryCatch(
+      save(eSVD_obj,
+           file = intermediate_save),
+      error = function(e){
+        warning("the last save to `intermediate_save` failed, so the file ",
+                "may be missing or incomplete; the run continues. The ",
+                "message: ", conditionMessage(e),
+                call. = FALSE)
+      }
+    )
   }
 
   if(verbose > 0) print("Computing the log fold change")
@@ -476,8 +505,14 @@ eSVD <- function(batch_var_prefix, # a variable inside categorical_vars. Can be 
   # turned into a warning and the pair is NA. Only this call is guarded:
   # `compute_log_fold_change()` called directly still stops.
   eSVD_obj <- tryCatch(
-    compute_log_fold_change(input_obj = eSVD_obj,
-                            verbose = verbose - 1),
+    withCallingHandlers(
+      compute_log_fold_change(input_obj = eSVD_obj,
+                              verbose = verbose - 1),
+      esvd_unadjusted_covariates = function(cnd){
+        # already given before the fit
+        invokeRestart("muffleWarning")
+      }
+    ),
     error = function(e){
       warning("`compute_log_fold_change()` stopped, so `log2fc_vec` and ",
               "`log2fc_se_vec` are NA for every gene; the fit and its ",

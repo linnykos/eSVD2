@@ -66,7 +66,9 @@ The individuals of each arm are recorded in \code{param}, as
 \code{compute_test_statistic} does, and so are the settings of the
 posterior, under the names \code{compute_posterior} uses
 (\code{posterior_alpha_max} and so on). Calling the function again
-overwrites them.
+overwrites them. A log fold change that the object already had is
+removed, since it belongs to the earlier test; run
+\code{compute_log_fold_change} again.
 }
 \description{
 This function reproduces the behavior of
